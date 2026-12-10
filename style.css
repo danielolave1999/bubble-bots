@@ -29,6 +29,16 @@ button {
   cursor: pointer;
 }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.game-link {
+  align-self: center;
+  padding: 8px 10px;
+  color: #bfc8e8;
+  font-size: .9rem;
+  text-underline-offset: 4px;
+}
+.cave h1 span { color: #c5a8ff; }
+.cave .controls p:last-child strong { color: #ffe49a; }
+.cave #start { background: #c5a8ff; }
 #music, #effects {
   background: #252b45;
   color: #f3f2ff;
