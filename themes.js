@@ -90,7 +90,7 @@ const theme = (() => {
     paint(ctx, color, x, y + size, size, size);
   }
 
-  function scenery(ctx, width, height, clock) {
+  function scenery(ctx, width, height, clock, power = 0) {
     const p = presets[active];
     paint(ctx, p.sky, 0, 0, width, height);
     for (let x = 30, i = 0; x < width + 80; x += 84, i++) {
@@ -100,7 +100,8 @@ const theme = (() => {
         paint(ctx, p.detail, x - 28, top + 6, 56, 3);
         for (let y = top + 22; y < height; y += 26) {
           paint(ctx, p.detail, x - 22, y, 9, 10);
-          paint(ctx, (i + y) % 3 ? p.detail : '#956f65', x + 10, y, 9, 10);
+          const lit = power > 0 && (power >= 2 || i < 6) && (i + y) % 3 !== 1;
+          paint(ctx, lit ? '#e6b27b' : p.detail, x + 10, y, 9, 10);
         }
       } else if (active === 'blocks') {
         paint(ctx, p.far, x - 30, top, 60, 48);
@@ -183,5 +184,11 @@ const theme = (() => {
     get playerColors() { return [presets[active].player, '#ffa5d3']; },
     scenery,
     costume,
+    choose(id) {
+      if (Object.hasOwn(presets, id)) {
+        select.value = id;
+        select.dispatchEvent(new Event('change'));
+      }
+    },
   };
 })();

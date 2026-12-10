@@ -21,12 +21,21 @@ Cada jugador empieza con tres vidas y recupera una al avanzar de nivel, hasta tr
 
 Pulsa **Esc** para pausar o continuar. Puedes reasignar las teclas en **Teclas y mandos**. Los mandos que el navegador reconoce con mapa estándar usan la cruceta o palanca izquierda para mover, el botón inferior para saltar, el botón izquierdo o gatillo derecho para disparar y Start para pausar. Los botones **Música** y **Efectos** ajustan cada canal por separado.
 
+## Apagón en las azoteas
+
+Selecciona esta misión en la cabecera de Bubble Bots. Atraviesa tres azoteas, golpea los generadores con burbujas rodantes y restaura la red antes de enfrentarte al Vigía. Cada generador enciende ventanas y añade una capa musical a su sala.
+
+- **Q (J1)** inicia una carga breve. La burbuja pesada puede atrapar a un robot con escudo de frente. **P (J2)** desvía hacia donde mira una burbuja rodante de J1 que esté cerca, y le da un impulso hacia arriba. El botón derecho del mando activa la habilidad.
+- En **Puentes de enlace**, redirigir una burbuja contra el generador alto despliega un puente opcional. También puedes activarlo con un pase si ya encendiste ese generador.
+- El juego guarda un punto de control al terminar cada sala. **Retomar misión** empieza en la siguiente, con la puntuación y las vidas guardadas. **Reiniciar misión** vuelve a la primera sala. El resumen muestra el tiempo y los objetivos de dos pases y menos de cuatro minutos.
+
 ## Mineros de Cristal
 
 Abre `mineros.html` o selecciona **Mineros de Cristal** en la cabecera de Bubble Bots.
 
 - J1 se mueve con **WASD** y usa **F** para romper la roca agrietada hacia donde mira.
 - J2 se mueve con las **flechas** y usa **L** para colocar o retirar una luz. Al colocar una quinta luz, se retira la más antigua. J2 recoge los cristales al pisarlos bajo una luz colocada.
+- Acerca una luz a un muro marcado para revelar un pasadizo. También puedes abrir otras rutas con el pico.
 - Reúne los cuatro cristales y lleva a ambos jugadores al ascensor del extremo derecho. Uno ocupa la casilla del ascensor y el otro se coloca en una casilla contigua.
 
 El juego guarda el mejor tiempo en el navegador. La música ambiental y los efectos se pueden silenciar por separado.

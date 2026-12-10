@@ -6,8 +6,8 @@ const button = document.querySelector('#start');
 const status = document.querySelector('#status');
 const { width, height } = canvas;
 const defaults = [
-  ['KeyA', 'KeyD', 'KeyW', 'KeyF'],
-  ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyL'],
+  ['KeyA', 'KeyD', 'KeyW', 'KeyF', 'KeyQ'],
+  ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyL', 'KeyP'],
 ];
 const keys = new Set();
 const pressed = new Set();
@@ -44,6 +44,51 @@ const levels = [
     robots: [[140, 502, 1], [800, 502, -1], [435, 502, 1, 'boss']],
   },
 ];
+const rooftops = [
+  {
+    name: 'Azotea de emergencia',
+    story: 'La torre quedó a oscuras. Lanza una burbuja contra cada generador.',
+    platforms: [
+      { x: 0, y: 502, w: 960 },
+      { x: 80, y: 397, w: 310 }, { x: 570, y: 397, w: 310 },
+      { x: 325, y: 292, w: 310 },
+    ],
+    robots: [[175, 502, 1], [765, 502, -1], [130, 397, 1], [740, 397, -1]],
+    generators: [[745, 502], [280, 397]],
+  },
+  {
+    name: 'Puentes de enlace',
+    story: 'Los escudos bloquean el paso. Un pase de burbuja al generador alto despliega un puente.',
+    platforms: [
+      { x: 0, y: 502, w: 960 },
+      { x: 60, y: 399, w: 250 }, { x: 650, y: 399, w: 250 },
+      { x: 400, y: 395, w: 145, travel: 128 },
+      { x: 230, y: 295, w: 195 }, { x: 535, y: 295, w: 195 },
+      { x: 260, y: 190, w: 420 },
+    ],
+    robots: [[160, 502, 1, 'shield'], [730, 502, -1], [125, 399, 1],
+      [715, 399, 1, 'shield'], [300, 295, 1], [610, 295, -1], [380, 190, 1, 'shield']],
+    generators: [[755, 502], [550, 190, true]],
+    shortcut: { x: 415, y: 295, w: 130 },
+  },
+  {
+    name: 'Torre del Vigía',
+    story: 'VIGÍA: «Detecté una falla y cerré la red». Restaura el generador y golpéalo por lados alternados.',
+    platforms: [
+      { x: 0, y: 502, w: 960 },
+      { x: 60, y: 394, w: 295 }, { x: 605, y: 394, w: 295 },
+      { x: 335, y: 284, w: 290 },
+    ],
+    robots: [[145, 502, 1], [795, 502, -1], [210, 394, -1], [435, 502, 1, 'boss']],
+    generators: [[120, 394]],
+  },
+];
+const classicButton = document.querySelector('#classic');
+const rooftopButton = document.querySelector('#rooftops');
+const restartMission = document.querySelector('#new-mission');
+const missionTip = document.querySelector('#mission-tip');
+const checkpointKey = 'bubble-bots-rooftops-checkpoint';
+const missionRecordKey = 'bubble-bots-rooftops-record';
 function readLocal(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
   catch { return fallback; }
@@ -55,12 +100,21 @@ function writeLocal(key, value) {
 
 const savedControls = readLocal('bubble-bots-keys', null);
 const validCode = /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right))$/;
-const controls = Array.isArray(savedControls) && savedControls.length === 2 &&
-  savedControls.every(row => Array.isArray(row) && row.length === 4 &&
+const validBindings = Array.isArray(savedControls) && savedControls.length === 2 &&
+  savedControls.every(row => Array.isArray(row) && [4, 5].includes(row.length) &&
     row.every(code => typeof code === 'string' && validCode.test(code))) &&
-  new Set(savedControls.flat()).size === 8 ? savedControls : defaults.map(row => [...row]);
+  new Set(savedControls.flat()).size === savedControls.flat().length;
+const controls = validBindings ? savedControls : defaults.map(row => [...row]);
+for (const [i, row] of controls.entries()) {
+  if (row.length === 4) {
+    const fallback = Array.from('QPERTOIUYBNM').map(letter => `Key${letter}`);
+    row.push([defaults[i][4], ...fallback].find(code => !controls.flat().includes(code)));
+  }
+}
 let record = Math.max(0, Number(readLocal('bubble-bots-record', 0)) || 0);
 let players, robots, shots, platforms, particles, state, levelIndex, score, bestCombo;
+let currentLevels = levels;
+let generators = [], nextSupply = 0, elapsed = 0, passes = 0, bestMission = null;
 let clock = 0;
 let shake = 0;
 let feedback;
@@ -76,12 +130,62 @@ function setState(next, message, label) {
   status.hidden = next === 'playing';
   status.textContent = message;
   button.textContent = label;
+  classicButton.disabled = rooftopButton.disabled = next === 'playing';
+  restartMission.hidden = currentLevels !== rooftops || !['ready', 'lost', 'won'].includes(next);
 }
+
+function checkpoint() {
+  const save = readLocal(checkpointKey, null);
+  if (!save || !Number.isInteger(save.level) || save.level < 1 || save.level >= rooftops.length ||
+      !Array.isArray(save.lives) || save.lives.length !== 2 ||
+      save.lives.some(lives => !Number.isInteger(lives) || lives < 1 || lives > 3) ||
+      [save.score, save.combo, save.elapsed, save.passes].some(value => !Number.isFinite(value) || value < 0)) {
+    return null;
+  }
+  return save;
+}
+
+function readyMessage() {
+  if (currentLevels === levels) {
+    setState('ready', `Bubble Bots\nPulsa Empezar o Enter\nRécord local: ${record}`, 'Empezar');
+    return;
+  }
+  const saved = checkpoint();
+  const stage = rooftops[levelIndex];
+  const detail = bestMission?.time ? `\nMejor tiempo: ${formatTime(bestMission.time)}` : '';
+  setState('ready', `Apagón en las azoteas · ${stage.name}\n${stage.story}${detail}`,
+    saved ? 'Retomar misión' : 'Empezar misión');
+}
+
+function chooseCampaign(campaign) {
+  currentLevels = campaign;
+  const mission = campaign === rooftops;
+  classicButton.setAttribute('aria-pressed', String(!mission));
+  rooftopButton.setAttribute('aria-pressed', String(mission));
+  missionTip.hidden = !mission;
+  if (mission) {
+    theme.choose('heroes');
+    bestMission = readLocal(missionRecordKey, null);
+  }
+  reset();
+  readyMessage();
+}
+classicButton.addEventListener('click', () => chooseCampaign(levels));
+rooftopButton.addEventListener('click', () => chooseCampaign(rooftops));
+restartMission.addEventListener('click', () => {
+  writeLocal(checkpointKey, null);
+  reset();
+  readyMessage();
+});
 
 function reset() {
   music.rewind();
-  score = bestCombo = 0;
-  loadLevel(0, [3, 3]);
+  const save = currentLevels === rooftops ? checkpoint() : null;
+  score = save?.score ?? 0;
+  bestCombo = save?.combo ?? 0;
+  passes = save?.passes ?? 0;
+  elapsed = save?.elapsed ?? 0;
+  loadLevel(save?.level ?? 0, save?.lives ?? [3, 3]);
 }
 
 function makeRobot(x, y, direction, kind = 'worker') {
@@ -94,12 +198,17 @@ function makeRobot(x, y, direction, kind = 'worker') {
 
 function loadLevel(index, lives) {
   levelIndex = index;
-  const level = levels[index];
-  platforms = level.platforms;
+  const level = currentLevels[index];
+  platforms = level.platforms.map(platform => ({ ...platform, homeX: platform.x, shift: 0 }));
+  generators = (level.generators ?? []).map(([x, y, bridge]) => ({
+    ...body(x, y, 42, 34), powered: false, bridge: Boolean(bridge),
+  }));
+  nextSupply = 0;
+  music.setPower(0);
   const spawns = index === 2 ? [280, 650] : [410, 518];
   players = spawns.map((x, i) => ({
     ...body(x, 502, 28, 36), i, face: i ? -1 : 1, lives: lives[i],
-    shield: index ? 1.5 : 0, cooldown: 0, firing: 0,
+    shield: index ? 1.5 : 0, cooldown: 0, firing: 0, landing: 0, ability: 0, charge: 0,
   }));
   robots = level.robots.map(args => makeRobot(...args));
   shots = [];
@@ -109,6 +218,23 @@ function loadLevel(index, lives) {
 }
 
 function finish(won) {
+  if (currentLevels === rooftops) {
+    const title = won ? '¡Ciudad iluminada! El Vigía vuelve a proteger la red.' : 'La ciudad sigue a oscuras.';
+    if (won) {
+      writeLocal(checkpointKey, null);
+      bestMission = {
+        time: Math.min(elapsed, bestMission?.time || Infinity),
+        passes: Math.max(passes, bestMission?.passes ?? 0),
+        score: Math.max(score, bestMission?.score ?? 0),
+      };
+      writeLocal(missionRecordKey, bestMission);
+    }
+    const medals = won ? `\n${passes >= 2 ? '✓' : '○'} Dos pases · ${elapsed <= 240 ? '✓' : '○'} Menos de 4 min` : '';
+    setState(won ? 'won' : 'lost',
+      `${title}\n${score} puntos · ${passes} pases · ${formatTime(elapsed)}${medals}`,
+      won ? 'Repetir misión' : 'Reintentar sala');
+    return;
+  }
   if (score > record) {
     record = score;
     writeLocal('bubble-bots-record', record);
@@ -132,7 +258,7 @@ function toggle() {
 
 const keyNames = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓',
   Space: 'Espacio', ShiftLeft: 'Mayús izq.', ShiftRight: 'Mayús der.' };
-const actions = ['Izquierda', 'Derecha', 'Saltar', 'Disparar'];
+const actions = ['Izquierda', 'Derecha', 'Saltar', 'Disparar', 'Habilidad'];
 const bindings = document.querySelector('#bindings');
 const bindingStatus = document.querySelector('#binding-status');
 let rebind = null;
@@ -173,7 +299,7 @@ function changeBinding(code) {
   } else {
     controls[player][action] = code;
     writeLocal('bubble-bots-keys', controls);
-    const index = player * 4 + action;
+    const index = player * actions.length + action;
     drawBindings();
     bindings.querySelectorAll('button')[index].focus();
     bindingStatus.textContent = 'Tecla guardada.';
@@ -251,10 +377,12 @@ function pollPads() {
     const jump = down(0);
     const start = down(9);
     const fire = down(2) || down(7);
+    const ability = down(1);
     const previous = padInputs[i];
     padInputs[i] = {
       left: down(14) || pad?.axes[0] < -0.35, right: down(15) || pad?.axes[0] > 0.35,
-      jump, start, fire, jumpPressed: jump && !previous.jump, firePressed: fire && !previous.fire,
+      jump, start, fire, ability, abilityPressed: ability && !previous.ability,
+      jumpPressed: jump && !previous.jump, firePressed: fire && !previous.fire,
     };
     startPressed ||= start && !previous.start;
   }
@@ -270,7 +398,8 @@ function move(actor, dt) {
   const previousFeet = actor.y + actor.h;
   const previousX = actor.x + actor.w / 2;
   const belt = actor.grounded && actor.vy >= 0 ? actor.platform?.belt ?? 0 : 0;
-  actor.x += (actor.vx + belt) * dt;
+  const carry = actor.grounded && actor.vy >= 0 ? actor.platform?.shift ?? 0 : 0;
+  actor.x += (actor.vx + belt) * dt + carry;
   const center = actor.x + actor.w / 2;
   const wasGrounded = actor.grounded && actor.vy >= 0;
   actor.vy += 1300 * dt;
@@ -301,8 +430,63 @@ function overlaps(a, b) {
     a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
+function formatTime(seconds) {
+  const rounded = Math.floor(seconds);
+  return `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, '0')}`;
+}
+
+function launchShot(player, heavy = false) {
+  const size = heavy ? 22 : 12;
+  shots.push({
+    ...body(player.x + (player.w - size) / 2, player.y + 17 + size / 2, size, size),
+    vx: player.face * (heavy ? 385 : 480), timer: heavy ? 0.82 : 0.62,
+    color: theme.playerColors[player.i], heavy,
+  });
+  player.firing = heavy ? 0.22 : 0.13;
+  music.effect(heavy ? 'launch' : player.i === 0 ? 'shotOne' : 'shotTwo');
+}
+
+function takePass(robot, player, airborne) {
+  robot.owner = player.i;
+  robot.direction = player.face;
+  robot.timer = 1.25;
+  robot.passDelay = 0.24;
+  robot.passed = true;
+  if (airborne) robot.vy = -240;
+  passes += 1;
+  feedback = { text: airborne ? '¡Desvío aéreo! · Puntos ×2' : '¡Pase! · Puntos ×2',
+    color: theme.playerColors[player.i], until: clock + 1.2 };
+  burst(robot, theme.playerColors[player.i], 12);
+  music.effect(airborne ? 'redirect' : 'launch', 3);
+}
+
+function activateAbility(player) {
+  if (player.ability > 0) return;
+  if (player.i === 0) {
+    player.charge = 0.38;
+    player.ability = 1.6;
+    music.effect('charge');
+    return;
+  }
+  const target = robots.filter(robot => robot.mode === 'rolling' && robot.passDelay <= 0 &&
+    (robot.owner !== player.i || !players[0].lives))
+    .map(robot => {
+      const dx = robot.x + robot.w / 2 - player.x - player.w / 2;
+      const dy = robot.y + robot.h / 2 - player.y - player.h / 2;
+      return { robot, gap: Math.hypot(dx, dy), dx };
+    })
+    .filter(({ gap, dx }) => gap < 170 && Math.abs(dx) < 140)
+    .sort((a, b) => a.gap - b.gap)[0];
+  if (target) {
+    player.ability = 1.15;
+    takePass(target.robot, player, true);
+  } else {
+    feedback = { text: 'Acércate a una burbuja rodante', color: theme.playerColors[player.i], until: clock + 0.8 };
+  }
+}
+
 function updatePlayer(player, dt) {
-  const [left, right, jump, fire] = controls[player.i];
+  const [left, right, jump, fire, ability] = controls[player.i];
   const pad = padInputs[player.i];
   player.vx = (Number(keys.has(right) || Boolean(pad.right)) -
     Number(keys.has(left) || Boolean(pad.left))) * 245;
@@ -311,11 +495,25 @@ function updatePlayer(player, dt) {
     player.vy = -590;
     music.effect('jump');
   }
+  const falling = !player.grounded && player.vy > 60;
   move(player, dt);
+  player.landing = Math.max(0, player.landing - dt);
+  if (falling && player.grounded) {
+    player.landing = 0.1;
+    burst(player, theme.palette.trim, 4);
+  }
   player.x = Math.max(0, Math.min(width - player.w, player.x));
   player.shield -= dt;
   player.cooldown -= dt;
   player.firing -= dt;
+  if (currentLevels === rooftops) {
+    player.ability -= dt;
+    if (player.charge > 0) {
+      player.charge -= dt;
+      if (player.charge <= 0) launchShot(player, true);
+    }
+    if (pressed.has(ability) || pad.abilityPressed) activateAbility(player);
+  }
   if (keys.has(fire) || pressed.has(fire) || pad.fire || pad.firePressed) {
     const nearby = robots.find(robot => robot.mode === 'rolling' && robot.owner !== player.i &&
       robot.passDelay <= 0 && Math.abs(robot.x + robot.w / 2 - player.x - player.w / 2) < 54 &&
@@ -323,24 +521,13 @@ function updatePlayer(player, dt) {
     if (nearby) {
       player.cooldown = 0.24;
       player.firing = 0.13;
-      nearby.owner = player.i;
-      nearby.direction = player.face;
-      nearby.timer = 1.25;
-      nearby.passDelay = 0.24;
-      nearby.passed = true;
-      feedback = { text: '¡Pase! · Puntos ×2', color: theme.playerColors[player.i], until: clock + 1.2 };
-      burst(nearby, theme.playerColors[player.i], 12);
-      music.effect('launch', 3);
+      takePass(nearby, player, false);
       return;
     }
     if (player.cooldown > 0) return;
     player.cooldown = 0.24;
     player.firing = 0.13;
-    shots.push({
-      ...body(player.x + player.w / 2 - 6, player.y + 23, 12, 12),
-      vx: player.face * 480, timer: 0.62, color: theme.playerColors[player.i],
-    });
-    music.effect(player.i === 0 ? 'shotOne' : 'shotTwo');
+    launchShot(player);
   }
 }
 
@@ -377,7 +564,7 @@ function updateRobot(robot, dt) {
     if (robot.x <= x && robot.direction < 0) robot.direction = 1;
     if (robot.x + robot.w >= x + w && robot.direction > 0) robot.direction = -1;
   }
-  robot.vx = { walking: robot.kind === 'shield' ? 73 : 92, trapped: 0, rolling: 440 }[robot.mode] * robot.direction;
+  robot.vx = { walking: robot.kind === 'shield' ? 73 : 92, trapped: 0, rolling: robot.heavy ? 500 : 440 }[robot.mode] * robot.direction;
   move(robot, dt);
   if (robot.x < 0 || robot.x + robot.w > width) {
     if (robot.mode === 'rolling') popRobot(robot);
@@ -415,7 +602,54 @@ function impact(roller, target) {
   music.effect('hit', roller.combo);
 }
 
+function powerGenerators(roller) {
+  for (const generator of generators) {
+    if (!overlaps(roller, generator)) continue;
+    const level = currentLevels[levelIndex];
+    if (generator.bridge && roller.passed && !platforms.some(platform => platform.shortcut)) {
+      platforms.push({ ...level.shortcut, shortcut: true });
+      feedback = { text: '¡Puente desplegado!', color: '#a8d6ff', until: clock + 2 };
+    }
+    if (generator.powered) continue;
+    generator.powered = true;
+    score += roller.passed ? 400 : 200;
+    burst(generator, '#fff0ad', 18);
+    music.setPower(generators.filter(item => item.powered).length);
+    music.effect('generator');
+    feedback ??= { text: 'Generador encendido', color: '#fff0ad', until: clock + 1.5 };
+    if (feedback.until <= clock) {
+      feedback = { text: 'Generador encendido', color: '#fff0ad', until: clock + 1.5 };
+    }
+  }
+}
+
+function supplyRobots(dt) {
+  nextSupply -= dt;
+  if (nextSupply > 0) return;
+  for (const generator of generators) {
+    if (generator.powered) continue;
+    const feet = generator.y + generator.h;
+    const platform = platforms.find(item => item.y === feet && generator.x >= item.x &&
+      generator.x < item.x + item.w);
+    if (!platform || robots.some(robot => robot.kind !== 'boss' &&
+        robot.x + robot.w > platform.x && robot.x < platform.x + platform.w &&
+        Math.abs(robot.y + robot.h - feet) < 24)) continue;
+    const right = generator.x - platform.x < 100;
+    const x = generator.x + (right ? 90 : -90);
+    robots.push(makeRobot(x, feet, right ? -1 : 1));
+    nextSupply = 2.2;
+    return;
+  }
+}
+
 function update(dt) {
+  elapsed += dt;
+  for (const platform of platforms) {
+    if (!platform.travel) continue;
+    const nextX = platform.homeX + Math.sin(elapsed * 1.15) * platform.travel;
+    platform.shift = nextX - platform.x;
+    platform.x = nextX;
+  }
   shake = Math.max(0, shake - dt);
   for (const particle of particles) {
     particle.x += particle.vx * dt;
@@ -432,7 +666,7 @@ function update(dt) {
     const hit = robots.find((robot) => robot.mode === 'walking' && overlaps(shot, robot));
     if (hit && shot.timer > 0) {
       shot.timer = 0;
-      if (hit.kind === 'boss' || (hit.kind === 'shield' && Math.sign(shot.vx) !== hit.direction)) {
+      if (hit.kind === 'boss' || (hit.kind === 'shield' && !shot.heavy && Math.sign(shot.vx) !== hit.direction)) {
         burst(shot, '#ffdb9a', 5);
         music.effect('hit');
         continue;
@@ -440,6 +674,7 @@ function update(dt) {
       hit.mode = 'trapped';
       hit.timer = 5;
       hit.trapColor = shot.color;
+      hit.heavy = shot.heavy;
       burst(hit, shot.color, 6);
       music.effect('capture');
     }
@@ -451,7 +686,7 @@ function update(dt) {
     if (!kicker) continue;
     robot.direction = kicker.x + kicker.w / 2 <= robot.x + robot.w / 2 ? 1 : -1;
     robot.mode = 'rolling';
-    robot.timer = 1.15;
+    robot.timer = robot.heavy ? 1.45 : 1.15;
     robot.combo = 0;
     robot.owner = kicker.i;
     robot.passDelay = 0.1;
@@ -460,11 +695,12 @@ function update(dt) {
   }
   for (const robot of robots) {
     if (robot.mode !== 'rolling') continue;
+    powerGenerators(robot);
     for (const other of robots) {
       if (other !== robot && ['walking', 'trapped'].includes(other.mode) && overlaps(robot, other)) {
         if (other.kind === 'boss') {
           const side = -robot.direction;
-          if (side !== other.lastSide) {
+          if (side !== other.lastSide && generators.every(generator => generator.powered)) {
             other.lastSide = side;
             other.hp -= 1;
             impact(robot, other);
@@ -488,19 +724,27 @@ function update(dt) {
       player.lives -= 1;
       player.shield = 1.5;
       player.vy = -300;
+      player.charge = 0;
       music.effect('damage');
     }
   }
-  if (!robots.length) {
-    if (levelIndex === levels.length - 1) finish(true);
+  if (!robots.length && generators.every(generator => generator.powered)) {
+    if (levelIndex === currentLevels.length - 1) finish(true);
     else {
-      const next = levels[levelIndex + 1];
-      const tip = levelIndex === 0 ? 'Ataca a los robots con escudo por detrás.'
-        : 'Golpea al capataz con burbujas desde lados alternados.';
+      const next = currentLevels[levelIndex + 1];
+      const tip = next.story ?? (levelIndex === 0 ? 'Ataca a los robots con escudo por detrás.'
+        : 'Golpea al capataz con burbujas desde lados alternados.');
+      if (currentLevels === rooftops) {
+        writeLocal(checkpointKey, { level: levelIndex + 1,
+          lives: players.map(player => Math.min(3, player.lives + 1)),
+          score, combo: bestCombo, elapsed, passes });
+      }
       setState('between', `${next.name}\n${tip}`, 'Siguiente nivel');
     }
   } else if (players.every((player) => player.lives === 0)) {
     finish(false);
+  } else {
+    supplyRobots(dt);
   }
 }
 
@@ -531,6 +775,10 @@ function drawPlayer(player) {
   ctx.save();
   ctx.translate(x + 14, y + bob);
   ctx.scale(face, 1);
+  if (player.landing > 0) {
+    ctx.translate(0, 3);
+    ctx.scale(1.12, 0.92);
+  }
   ctx.globalAlpha = shield > 0 && Math.floor(shield * 14) % 2 ? 0.35 : 1;
   rect('#101728', -13 + stride, 27 - tuck, 11, 9);
   rect('#101728', 2 - stride, 27 - tuck, 11, 9);
@@ -552,6 +800,7 @@ function drawPlayer(player) {
   rect('#fff', 7, 9, 3, 3);
   rect(color, 8 + (firing > 0 ? 3 : 0), 18, 10, 6);
   if (firing > 0) rect('#fff1ce', 21, 19, 4, 3);
+  if (player.charge > 0) bubble(21, 20, 5 + (0.38 - player.charge) * 24, color);
   ctx.restore();
 }
 
@@ -587,7 +836,8 @@ function drawRobot(robot) {
 
 function draw() {
   const palette = theme.palette;
-  theme.scenery(ctx, width, height, clock);
+  const power = generators.filter(item => item.powered).length;
+  theme.scenery(ctx, width, height, clock, power);
   ctx.save();
   if (shake && !reduceMotion.matches) {
     ctx.translate(Math.sin(clock * 160) * shake * 22, Math.cos(clock * 190) * shake * 16);
@@ -623,13 +873,31 @@ function draw() {
       rect(belt ? '#e4aa58' : palette.trim, bolt, y + 9, belt ? 8 : 3, 3);
     }
   }
+  for (const platform of platforms) {
+    if (platform.travel || platform.shortcut) {
+      rect('#8ed9ec', platform.x + 4, platform.y + 10, platform.w - 8, 3);
+    }
+  }
+  for (const generator of generators) {
+    const { x, y, w, h, powered } = generator;
+    if (powered) {
+      const glow = ctx.createRadialGradient(x + w / 2, y + h / 2, 4, x + w / 2, y + h / 2, 52);
+      glow.addColorStop(0, '#ffdfa86b');
+      glow.addColorStop(1, '#ffdfa800');
+      rect(glow, x - 40, y - 40, w + 80, h + 80);
+    }
+    rect('#12182b', x, y, w, h);
+    rect(powered ? '#fff0ad' : '#d784a6', x + 4, y + 4, w - 8, 5);
+    rect('#58718d', x + 7, y + 13, w - 14, 14);
+    rect(powered ? '#fff0ad' : '#8c586f', x + 17, y + 15, 7, 10);
+  }
   for (const particle of particles) {
     ctx.globalAlpha = Math.min(1, particle.life * 2.5);
     rect(particle.color, particle.x, particle.y, particle.radius, particle.radius);
   }
   ctx.globalAlpha = 1;
   for (const robot of robots) drawRobot(robot);
-  for (const shot of shots) bubble(shot.x + 6, shot.y + 6, 6, shot.color);
+  for (const shot of shots) bubble(shot.x + shot.w / 2, shot.y + shot.h / 2, shot.w / 2, shot.color);
   for (const player of players) if (player.lives) drawPlayer(player);
   ctx.restore();
   rect('#12172a', 0, 0, width, 50);
@@ -642,9 +910,10 @@ function draw() {
   ctx.fillText(`J2  ·  ${players[1].lives} vidas`, width - 20, 32);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#d7def8';
-  ctx.fillText(`${levelIndex + 1}/${levels.length} · ${levels[levelIndex].name}`, width / 2, 21);
+  ctx.fillText(`${levelIndex + 1}/${currentLevels.length} · ${currentLevels[levelIndex].name}`, width / 2, 21);
   ctx.font = '14px system-ui';
-  ctx.fillText(`${robots.length} robots · ${score} puntos · Combo máx. ×${bestCombo}`, width / 2, 41);
+  const objective = currentLevels === rooftops ? ` · Energía ${power}/${generators.length} · ${formatTime(elapsed)}` : '';
+  ctx.fillText(`${robots.length} robots · ${score} puntos · Combo máx. ×${bestCombo}${objective}`, width / 2, 41);
   if (feedback && feedback.until > clock) {
     ctx.font = 'bold 16px system-ui';
     const boxWidth = ctx.measureText(feedback.text).width + 22;
@@ -655,7 +924,7 @@ function draw() {
 }
 
 reset();
-setState('ready', `Bubble Bots\nPulsa Empezar o Enter\nRécord local: ${record}`, 'Empezar');
+readyMessage();
 let lastTime = 0;
 function frame(time) {
   const dt = Math.min((time - lastTime) / 1000, 1 / 30);

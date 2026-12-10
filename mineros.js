@@ -14,6 +14,7 @@ const columns = 20;
 const rows = 10;
 const lightRadius = 115;
 const lampLimit = 4;
+const hiddenPassages = [[5, 4], [10, 2], [15, 6]];
 const exit = { x: 18, y: 8 };
 const gems = [[3, 7], [7, 2], [12, 7], [17, 2]];
 const controls = [
@@ -37,6 +38,7 @@ function createCave() {
   for (const [x, y] of [[3, 6], [4, 7], [6, 2], [7, 3], [11, 7], [13, 7], [16, 2], [17, 3]]) {
     map[y][x] = 'rock';
   }
+  for (const [x, y] of hiddenPassages) map[y][x] = 'veil';
   return map;
 }
 
@@ -131,9 +133,9 @@ function useTool(player) {
       grid[y][x] = 'floor';
       burst(x, y, '#b598a4', 10);
       music.effect('dig');
-    } else if (grid[y]?.[x] === 'wall') {
+    } else if (['wall', 'veil'].includes(grid[y]?.[x])) {
       music.effect('stone');
-      tell('Busca la roca agrietada.');
+      tell(grid[y][x] === 'veil' ? 'Una lámpara puede revelar este paso.' : 'Busca la roca agrietada.');
     }
     return;
   }
@@ -144,6 +146,9 @@ function useTool(player) {
     if (lamps.length === lampLimit) lamps.shift();
     lamps.push({ x: player.x, y: player.y });
     burst(player.x, player.y, '#ffe49a', 7);
+    if (hiddenPassages.some(([x, y]) => distance(player, { x, y }) * tileSize < lightRadius)) {
+      tell('La luz revela un pasadizo');
+    }
   }
   music.effect('lamp');
 }
@@ -159,7 +164,8 @@ function updatePlayer(player, dt) {
     [player.dx, player.dy] = direction;
     const x = player.x + player.dx;
     const y = player.y + player.dy;
-    if (grid[y]?.[x] === 'floor') {
+    const tile = grid[y]?.[x];
+    if (tile === 'floor' || (tile === 'veil' && lit({ x, y }))) {
       player.x = x;
       player.y = y;
     }
@@ -225,16 +231,24 @@ function drawTiles() {
       const top = hudHeight + y * tileSize;
       const tile = grid[y][x];
       const detail = (x * 37 + y * 61) % 27;
-      if (tile === 'floor') {
+      if (tile === 'floor' || (tile === 'veil' && lit({ x, y }))) {
         ctx.globalAlpha = (x + y) % 2 ? 0.71 : 0.77;
         rect(palette.floor, left, top, tileSize, tileSize);
         ctx.globalAlpha = 1;
         rect(palette.detail, left + 5 + detail, top + 9 + detail, 4, 3);
+        if (tile === 'veil') {
+          rect(palette.trim, left + 3, top + 4, 42, 2);
+          rect(palette.trim, left + 3, top + 42, 42, 2);
+        }
         continue;
       }
-      rect(tile === 'wall' ? palette.wall : palette.rock, left, top, tileSize, tileSize);
+      rect(tile === 'rock' ? palette.rock : palette.wall, left, top, tileSize, tileSize);
       rect(palette.sky, left, top + 36, tileSize, 12);
       rect(palette.edge, left + 4, top + 5, 36, 3);
+      if (tile === 'veil') {
+        rect(palette.detail, left + 21, top + 15, 6, 14);
+        rect(palette.detail, left + 15, top + 19, 18, 6);
+      }
       if (tile === 'rock') {
         ctx.beginPath();
         ctx.moveTo(left + 26, top + 3);

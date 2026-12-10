@@ -87,3 +87,7 @@ summary { cursor: pointer; font-weight: 700; }
 #status { white-space: pre-line; }
 #bindings fieldset { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; border: 1px solid #414761; }
 #bindings button, #restore { background: #252b45; color: #f3f2ff; }
+.missions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.missions button { background: #252b45; color: #f3f2ff; }
+.missions button[aria-pressed="true"] { background: #a8d6ff; color: #101323; }
+.missions button:disabled { opacity: .75; cursor: default; }

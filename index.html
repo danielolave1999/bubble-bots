@@ -21,6 +21,11 @@
         <button id="start" type="button">Empezar</button>
       </div>
     </header>
+    <nav class="missions" aria-label="Misiones">
+      <button id="classic" type="button" aria-pressed="true">Fábrica clásica</button>
+      <button id="rooftops" type="button" aria-pressed="false">Apagón en las azoteas</button>
+      <button id="new-mission" type="button" hidden>Reiniciar misión</button>
+    </nav>
     <section class="arena" aria-label="Partida">
       <canvas id="game" width="960" height="540" aria-label="Fábrica de Bubble Bots"></canvas>
       <div id="status" role="status">Pulsa Empezar o Enter</div>
@@ -30,6 +35,7 @@
       <p><strong>Jugador 2</strong> <span id="keys-2"></span></p>
     </div>
     <p class="tip">Dispara para atrapar y toca la burbuja para lanzarla. Dispara cerca de una burbuja lanzada por tu compañero para redirigirla. <kbd>Esc</kbd> pausa.</p>
+    <p id="mission-tip" class="tip" hidden>Golpea los generadores con burbujas rodantes. J1 puede cargar una burbuja pesada y J2 desviar una en el aire. En un mando, usa el botón derecho para la habilidad.</p>
     <details>
       <summary>Teclas y mandos</summary>
       <div id="bindings"></div>

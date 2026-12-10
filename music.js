@@ -17,6 +17,9 @@ const music = (() => {
     crystal: ['sine', 820, 1440, 0.25, 0.21],
     stone: ['square', 129, 95, 0.07, 0.08],
     caveWin: ['triangle', 330, 660, 0.48, 0.19],
+    charge: ['triangle', 140, 280, 0.34, 0.18],
+    redirect: ['sine', 850, 460, 0.17, 0.20],
+    generator: ['sine', 330, 990, 0.38, 0.23],
   };
   const stepDuration = 60 / 120 / 4;
   const cave = document.body.classList.contains('cave');
@@ -43,6 +46,7 @@ const music = (() => {
   let effectsEnabled = true;
   let playing = false;
   let allowEffectTail = false;
+  let power = 0;
 
   function adjustVolume() {
     if (!context) return;
@@ -126,6 +130,9 @@ const music = (() => {
       step = 0;
       nextTime = 0;
     },
+    setPower(value) {
+      power = value;
+    },
     effect(name, combo = 1) {
       if (!playing || !effectsEnabled || context?.state !== 'running') return;
       const [type, start, end, duration, level] = effects[name];
@@ -142,6 +149,12 @@ const music = (() => {
         const pitch = melody[bar][beat];
         if (pitch) note(pitch, 'triangle', nextTime, stepDuration * 0.95, 0.3);
         if (beat % 4 === 0) note(bass[bar][beat / 4], 'sine', nextTime, stepDuration * 1.8, 0.5);
+        if (power >= 1 && beat % 4 === 2) {
+          note(bass[bar][Math.floor(beat / 4)] + 12, 'triangle', nextTime, 0.09, 0.20);
+        }
+        if (power >= 2 && beat % 8 === 4) {
+          note(bass[bar][Math.floor(beat / 4)] + 19, 'sine', nextTime, 0.19, 0.16);
+        }
         step = (step + 1) % (melody.length * 16);
         nextTime += stepDuration;
       }
