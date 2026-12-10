@@ -28,6 +28,13 @@ button {
   font-weight: 750;
   cursor: pointer;
 }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#music {
+  background: #252b45;
+  color: #f3f2ff;
+  border: 1px solid #525a75;
+}
+#music[aria-pressed="false"] { color: #b8bed7; }
 .arena {
   position: relative;
   overflow: hidden;

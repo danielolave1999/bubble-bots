@@ -27,12 +27,14 @@ function body(x, y, w, h) {
 
 function setState(next, message, label) {
   state = next;
+  music.setPlaying(next === 'playing');
   status.hidden = next === 'playing';
   status.textContent = message;
   button.textContent = label;
 }
 
 function reset() {
+  music.rewind();
   players = [410, 518].map((x, i) => ({
     ...body(x, 502, 28, 36), i, face: i ? -1 : 1, lives: 3, shield: 0, cooldown: 0,
   }));
@@ -61,7 +63,7 @@ button.addEventListener('click', () => {
 window.addEventListener('keydown', (event) => {
   const code = event.code;
   if (![...controls.flat(), 'Enter', 'Escape'].includes(code)) return;
-  if (code === 'Enter' && event.target === button) return;
+  if (code === 'Enter' && event.target instanceof HTMLButtonElement) return;
   event.preventDefault();
   if (!keys.has(code)) {
     pressed.add(code);
@@ -260,6 +262,7 @@ function frame(time) {
   const dt = Math.min((time - lastTime) / 1000, 1 / 30);
   lastTime = time;
   if (state === 'playing') update(dt);
+  music.tick();
   pressed.clear();
   draw();
   requestAnimationFrame(frame);

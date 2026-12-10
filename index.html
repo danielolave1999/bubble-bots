@@ -5,13 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bubble Bots</title>
   <link rel="stylesheet" href="style.css">
+  <script src="music.js" defer></script>
   <script src="game.js" defer></script>
 </head>
 <body>
   <main>
     <header>
       <h1>Bubble <span>Bots</span></h1>
-      <button id="start">Empezar</button>
+      <div class="actions">
+        <button id="music" type="button" aria-label="Música de fondo" aria-pressed="true">Música activada</button>
+        <button id="start" type="button">Empezar</button>
+      </div>
     </header>
     <section class="arena" aria-label="Partida">
       <canvas id="game" width="960" height="540" aria-label="Fábrica de Bubble Bots"></canvas>
