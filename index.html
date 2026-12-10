@@ -23,10 +23,18 @@
       <div id="status" role="status">Pulsa Empezar o Enter</div>
     </section>
     <div class="controls">
-      <p><strong>Jugador 1</strong> <kbd>A</kbd> <kbd>D</kbd> mover · <kbd>W</kbd> saltar · <kbd>F</kbd> disparar</p>
-      <p><strong>Jugador 2</strong> <kbd>←</kbd> <kbd>→</kbd> mover · <kbd>↑</kbd> saltar · <kbd>L</kbd> disparar</p>
+      <p><strong>Jugador 1</strong> <span id="keys-1"></span></p>
+      <p><strong>Jugador 2</strong> <span id="keys-2"></span></p>
     </div>
-    <p class="tip">Atrapa a un robot de un disparo y acércate a la burbuja para lanzarla. Elimina a todos los robots para ganar. <kbd>Esc</kbd> pausa.</p>
+    <p class="tip">Dispara para atrapar y toca la burbuja para lanzarla. Dispara cerca de una burbuja lanzada por tu compañero para redirigirla. <kbd>Esc</kbd> pausa.</p>
+    <details>
+      <summary>Teclas y mandos</summary>
+      <div id="bindings"></div>
+      <button id="restore" type="button">Restablecer teclas</button>
+      <p class="tip" id="binding-status" role="status"></p>
+      <p class="tip" id="pads" role="status"></p>
+      <p class="tip">Mandos compatibles con el mapa estándar. Cruceta o palanca izquierda para mover, botón inferior para saltar, botón izquierdo o gatillo derecho para disparar y Start para pausar.</p>
+    </details>
   </main>
 </body>
 </html>

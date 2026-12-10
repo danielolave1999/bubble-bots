@@ -63,3 +63,8 @@ canvas { display: block; width: 100%; height: auto; }
 .controls p:nth-child(2) strong { color: #ffc084; }
 kbd { padding: 1px 5px; border: 1px solid #525a75; border-radius: 4px; }
 .tip { color: #b8bed7; font-size: .9rem; line-height: 1.6; }
+details { padding: 12px; border: 1px solid #414761; border-radius: 8px; }
+summary { cursor: pointer; font-weight: 700; }
+#status { white-space: pre-line; }
+#bindings fieldset { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; border: 1px solid #414761; }
+#bindings button, #restore { background: #252b45; color: #f3f2ff; }
