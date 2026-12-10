@@ -26,26 +26,7 @@
   font-weight: 750;
 }
 .play:hover { text-decoration: underline; }
-.cover { height: 105px; position: relative; overflow: hidden; }
-.cover span { position: absolute; display: block; }
-.assembly { background: repeating-linear-gradient(90deg, #253954 0 30px, #344967 30px 33px, #21334c 33px 85px); }
-.assembly::after { content: ""; position: absolute; bottom: 13px; left: 0; right: 0; height: 6px; background: #6a82a1; }
-.assembly span { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #90edee; background: #519baf5c; bottom: 23px; left: 24%; }
-.assembly span:nth-child(2) { bottom: 47px; left: 47%; width: 43px; height: 43px; border-color: #ffc6e4; }
-.assembly span:nth-child(3) { left: 72%; bottom: 27px; height: 31px; width: 31px; border-color: #bdb9ff; }
-.city { background: linear-gradient(#202b4b, #3e5777); }
-.city span { width: 20%; height: 50%; left: 14%; bottom: 0; border: 7px solid #293854; border-bottom: 0; background: repeating-linear-gradient(#ffd69e 0 6px, #32425b 6px 15px); }
-.city span:nth-child(2) { left: 38%; height: 77%; }
-.city span:nth-child(3) { left: 62%; height: 58%; }
-.crystals { background: radial-gradient(ellipse at 51% 80%, #71518e 0, #403452 52%, #302840 100%); }
-.crystals span { width: 25px; height: 25px; bottom: 11px; left: 35%; transform: rotate(45deg); background: #ba8be0; border: 3px solid #d8b3f1; }
-.crystals span:nth-child(2) { left: 46%; bottom: 30px; width: 34px; height: 34px; background: #d3aaf4; }
-.crystals span:nth-child(3) { left: 58%; bottom: 14px; }
-.counter { background: repeating-linear-gradient(90deg, #774355 0 35px, #925568 35px 70px); }
-.counter::after { content: ""; position: absolute; bottom: 12px; left: 12%; width: 76%; height: 5px; background: #deb396; }
-.counter span { left: 33%; bottom: 18px; width: 47px; height: 36px; background: #ffe9ce; border-radius: 8px 8px 13px 13px; box-shadow: inset 0 6px #eeac95; }
-.counter span:nth-child(2) { left: 57%; height: 25px; width: 54px; border-radius: 12px 12px 4px 4px; background: #ee89a8; box-shadow: inset 0 -6px #ffd3b7; }
-.counter span:nth-child(3) { left: calc(33% + 34px); bottom: 25px; width: 25px; height: 23px; border: 5px solid #ffe9ce; background: transparent; box-shadow: none; }
+.cover { display: block; width: 100%; height: auto; background: #191729; border-bottom: 1px solid #4a4262; }
 @media (max-width: 580px) {
   .arcade-grid { grid-template-columns: 1fr; }
 }
