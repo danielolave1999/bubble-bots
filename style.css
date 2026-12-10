@@ -91,3 +91,7 @@ summary { cursor: pointer; font-weight: 700; }
 .missions button { background: #252b45; color: #f3f2ff; }
 .missions button[aria-pressed="true"] { background: #a8d6ff; color: #101323; }
 .missions button:disabled { opacity: .75; cursor: default; }
+.cafe { background: #211a29; }
+.cafe h1 span { color: #ffa5d3; }
+.cafe #start { background: #ffc7a2; }
+.cafe .controls p:first-child strong { color: #9ae9d7; }

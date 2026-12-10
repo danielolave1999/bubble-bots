@@ -39,3 +39,11 @@ Abre `mineros.html` o selecciona **Mineros de Cristal** en la cabecera de Bubble
 - Reúne los cuatro cristales y lleva a ambos jugadores al ascensor del extremo derecho. Uno ocupa la casilla del ascensor y el otro se coloca en una casilla contigua.
 
 El juego guarda el mejor tiempo en el navegador. La música ambiental y los efectos se pueden silenciar por separado.
+
+## Cafetería a Dos
+
+Abre `cafeteria.html`. J1 se mueve con **WASD** y usa **F** para las bebidas. J2 se mueve con las **flechas** y usa **L** para los postres.
+
+Usa tu estación para preparar, espera a que aparezca **Listo** y vuelve a interactuar para recoger el producto. Cada bandeja corresponde a un pedido de la parte superior. Cuando tenga su bebida y su postre, se sirve automáticamente y aparece el siguiente pedido. Puedes vaciar tus manos en el fregadero.
+
+Hay dos turnos de dificultad creciente. El modo con reloj da puntos extra por los segundos que quedan al completar cada turno y guarda el récord. El modo de práctica permite servir los mismos pedidos con calma. Pulsa **Esc** para pausar.

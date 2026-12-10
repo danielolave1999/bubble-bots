@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cafetería a Dos</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="music.js" defer></script>
+  <script src="cafeteria.js" defer></script>
+</head>
+<body class="cafe">
+  <main>
+    <header>
+      <h1>Cafetería <span>a Dos</span></h1>
+      <div class="actions">
+        <a class="game-link" href="index.html">Bubble Bots</a>
+        <button id="music" type="button" aria-label="Música de fondo" aria-pressed="true">Música activada</button>
+        <button id="effects" type="button" aria-label="Efectos de sonido" aria-pressed="true">Efectos activados</button>
+        <button id="start" type="button">Abrir cafetería</button>
+      </div>
+    </header>
+    <div class="missions" aria-label="Modo de juego">
+      <button id="timed" type="button" aria-pressed="true">Con reloj</button>
+      <button id="practice" type="button" aria-pressed="false">Practicar sin reloj</button>
+    </div>
+    <section class="arena" aria-label="Partida">
+      <canvas id="game" width="960" height="540" aria-label="Cafetería para dos"></canvas>
+      <div id="status" role="status">Preparen los dos productos de cada pedido
+y llévenlos a la bandeja del mismo número.</div>
+    </section>
+    <div class="controls">
+      <p><strong>J1 · Bebidas</strong> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> mover · <kbd>F</kbd> usar</p>
+      <p><strong>J2 · Postres</strong> <kbd>↑</kbd> <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd> mover · <kbd>L</kbd> usar</p>
+    </div>
+    <p class="tip">Acércate a una estación y usa tu tecla para preparar. Vuelve a usarla cuando el producto esté listo para recogerlo. Lleva tu producto a la bandeja que corresponde, o déjalo en tu fregadero para corregir un error. <kbd>Esc</kbd> pausa.</p>
+  </main>
+</body>
+</html>
