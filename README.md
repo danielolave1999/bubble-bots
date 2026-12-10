@@ -1,5 +1,7 @@
 # Bubble Bots
 
+Abre `arcade.html` para elegir entre los tres juegos y consultar los récords de este navegador. Desde ahí puedes entrar directamente a **Apagón en las azoteas** o retomar un punto de control.
+
 Desde la cabecera puedes cambiar entre **Bubble Bots** y **Mineros de Cristal**. Los dos se ejecutan en el navegador y funcionan sin conexión.
 
 El selector **Tema** cambia el decorado, las superficies y los atuendos durante la partida. Hay siete opciones, entre ellas **Bosque de bloques**, **Jardín de corazones** y **Ciudad de superhéroes**. J2 conserva su atuendo rosado en todos los temas.

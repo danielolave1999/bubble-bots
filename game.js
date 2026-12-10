@@ -923,8 +923,12 @@ function draw() {
   }
 }
 
-reset();
-readyMessage();
+if (new URLSearchParams(location.search).get('mision') === 'azoteas') {
+  chooseCampaign(rooftops);
+} else {
+  reset();
+  readyMessage();
+}
 let lastTime = 0;
 function frame(time) {
   const dt = Math.min((time - lastTime) / 1000, 1 / 30);

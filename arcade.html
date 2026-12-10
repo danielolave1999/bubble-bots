@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sala de juegos · Arcade para dos</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="arcade.css">
+  <script src="arcade.js" defer></script>
+</head>
+<body class="arcade">
+  <main>
+    <header class="arcade-header">
+      <div>
+        <h1>Sala de <span>juegos</span></h1>
+        <p>Para dos en el mismo teclado. Elijan qué jugar.</p>
+      </div>
+    </header>
+    <div class="arcade-grid">
+      <article class="arcade-card">
+        <div class="cover assembly" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="card-body">
+          <h2>Bubble Bots</h2>
+          <p>Atrapen robots y encadenen pases en las tres salas de la fábrica.</p>
+          <p class="result" id="factory-record">Sin récord</p>
+          <a class="play" href="index.html">Jugar Fábrica clásica</a>
+        </div>
+      </article>
+      <article class="arcade-card">
+        <div class="cover city" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="card-body">
+          <h2>Apagón en las azoteas</h2>
+          <p>Restauren la energía de la ciudad y enfréntense al Vigía.</p>
+          <p class="result" id="rooftop-record">Sin récord</p>
+          <a class="play" id="rooftop-play" href="index.html?mision=azoteas">Jugar Apagón en las azoteas</a>
+        </div>
+      </article>
+      <article class="arcade-card">
+        <div class="cover crystals" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="card-body">
+          <h2>Mineros de Cristal</h2>
+          <p>Abran túneles con el pico y descubran pasadizos con las lámparas.</p>
+          <p class="result" id="mine-record">Sin récord</p>
+          <a class="play" href="mineros.html">Jugar Mineros de Cristal</a>
+        </div>
+      </article>
+      <article class="arcade-card">
+        <div class="cover counter" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="card-body">
+          <h2>Cafetería a Dos</h2>
+          <p>Combinen bebidas y postres para servir pedidos en dos turnos.</p>
+          <p class="result" id="cafe-record">Sin récord</p>
+          <a class="play" href="cafeteria.html">Jugar Cafetería a Dos</a>
+        </div>
+      </article>
+    </div>
+  </main>
+</body>
+</html>
