@@ -2,7 +2,17 @@
 
 const music = (() => {
   const button = document.querySelector('#music');
+  const effectsButton = document.querySelector('#effects');
   const Audio = window.AudioContext || window.webkitAudioContext;
+  const effects = {
+    jump: ['triangle', 210, 490, 0.12, 0.12],
+    shotOne: ['square', 760, 260, 0.09, 0.042],
+    shotTwo: ['triangle', 410, 910, 0.11, 0.12],
+    capture: ['sine', 330, 1050, 0.16, 0.15],
+    launch: ['triangle', 460, 105, 0.17, 0.14],
+    hit: ['square', 280, 520, 0.12, 0.065],
+    damage: ['sawtooth', 230, 75, 0.22, 0.06],
+  };
   const stepDuration = 60 / 120 / 4;
   const melody = [
     [64, 0, 67, 69, 0, 67, 64, 0, 60, 0, 64, 67, 0, 64, 62, 0],
@@ -14,22 +24,29 @@ const music = (() => {
     [45, 45, 52, 43], [41, 41, 48, 40],
     [48, 48, 55, 45], [43, 43, 50, 47],
   ];
-  let context, output, nextTime = 0, step = 0;
+  let context, output, effectsOutput, nextTime = 0, step = 0;
   let enabled = true;
+  let effectsEnabled = true;
   let playing = false;
+  let allowEffectTail = false;
 
   function adjustVolume() {
     if (!context) return;
     output.gain.setTargetAtTime(playing && enabled ? 0.22 : 0, context.currentTime, 0.015);
+    const effectsAudible = effectsEnabled && (playing || allowEffectTail);
+    effectsOutput.gain.setTargetAtTime(effectsAudible ? 0.65 : 0, context.currentTime, 0.015);
   }
 
   function unlock() {
-    if (!Audio || !enabled) return;
+    if (!Audio || (!enabled && !effectsEnabled)) return;
     if (!context) {
       context = new Audio();
       output = context.createGain();
       output.gain.value = 0;
       output.connect(context.destination);
+      effectsOutput = context.createGain();
+      effectsOutput.gain.value = 0;
+      effectsOutput.connect(context.destination);
       adjustVolume();
     }
     if (context.state === 'suspended') {
@@ -39,24 +56,35 @@ const music = (() => {
     }
   }
 
-  function note(midi, type, time, duration, level) {
+  function tone(type, frequency, endFrequency, time, duration, level, destination) {
     const oscillator = context.createOscillator();
     const envelope = context.createGain();
     oscillator.type = type;
-    oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+    oscillator.frequency.setValueAtTime(frequency, time);
+    if (frequency !== endFrequency) {
+      oscillator.frequency.exponentialRampToValueAtTime(endFrequency, time + duration);
+    }
     envelope.gain.setValueAtTime(0, time);
     envelope.gain.linearRampToValueAtTime(level, time + 0.008);
     envelope.gain.exponentialRampToValueAtTime(0.001, time + duration);
     oscillator.connect(envelope);
-    envelope.connect(output);
+    envelope.connect(destination);
     oscillator.start(time);
     oscillator.stop(time + duration);
   }
 
+  function note(midi, type, time, duration, level) {
+    const frequency = 440 * 2 ** ((midi - 69) / 12);
+    tone(type, frequency, frequency, time, duration, level, output);
+  }
+
   button.disabled = !Audio;
+  effectsButton.disabled = !Audio;
   if (!Audio) {
     button.textContent = 'Música no disponible';
     button.setAttribute('aria-pressed', 'false');
+    effectsButton.textContent = 'Efectos no disponibles';
+    effectsButton.setAttribute('aria-pressed', 'false');
   }
   button.addEventListener('click', () => {
     enabled = !enabled;
@@ -65,16 +93,30 @@ const music = (() => {
     if (playing) unlock();
     adjustVolume();
   });
+  effectsButton.addEventListener('click', () => {
+    effectsEnabled = !effectsEnabled;
+    effectsButton.setAttribute('aria-pressed', String(effectsEnabled));
+    effectsButton.textContent = effectsEnabled ? 'Efectos activados' : 'Efectos silenciados';
+    if (playing) unlock();
+    adjustVolume();
+  });
 
   return {
-    setPlaying(active) {
+    setPlaying(active, finishEffects) {
       playing = active;
+      allowEffectTail = finishEffects;
       if (active) unlock();
       adjustVolume();
     },
     rewind() {
       step = 0;
       nextTime = 0;
+    },
+    effect(name, combo = 1) {
+      if (!playing || !effectsEnabled || context?.state !== 'running') return;
+      const [type, start, end, duration, level] = effects[name];
+      const pitch = 2 ** (Math.min(combo - 1, 6) / 6);
+      tone(type, start * pitch, end * pitch, context.currentTime, duration, level, effectsOutput);
     },
     tick() {
       if (!playing || !enabled || context?.state !== 'running') return;

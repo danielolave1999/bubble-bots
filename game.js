@@ -27,7 +27,7 @@ function body(x, y, w, h) {
 
 function setState(next, message, label) {
   state = next;
-  music.setPlaying(next === 'playing');
+  music.setPlaying(next === 'playing', next === 'won' || next === 'lost');
   status.hidden = next === 'playing';
   status.textContent = message;
   button.textContent = label;
@@ -111,7 +111,10 @@ function updatePlayer(player, dt) {
   const [left, right, jump, fire] = controls[player.i];
   player.vx = (Number(keys.has(right)) - Number(keys.has(left))) * 245;
   if (player.vx) player.face = Math.sign(player.vx);
-  if (player.grounded && pressed.has(jump)) player.vy = -590;
+  if (player.grounded && pressed.has(jump)) {
+    player.vy = -590;
+    music.effect('jump');
+  }
   move(player, dt);
   player.x = Math.max(0, Math.min(width - player.w, player.x));
   player.shield -= dt;
@@ -122,6 +125,7 @@ function updatePlayer(player, dt) {
       vx: player.face * 480, timer: 0.62, color: colors[player.i],
     });
     player.cooldown = 0.24;
+    music.effect(player.i === 0 ? 'shotOne' : 'shotTwo');
   }
 }
 
@@ -158,6 +162,7 @@ function update(dt) {
       hit.mode = 'trapped';
       hit.timer = 5;
       shot.timer = 0;
+      music.effect('capture');
     }
   }
   shots = shots.filter((shot) => shot.timer > 0 && shot.x < width && shot.x + shot.w > 0);
@@ -168,12 +173,16 @@ function update(dt) {
     robot.direction = kicker.x + kicker.w / 2 <= robot.x + robot.w / 2 ? 1 : -1;
     robot.mode = 'rolling';
     robot.timer = 1.15;
+    robot.combo = 0;
+    music.effect('launch');
   }
   for (const robot of robots) {
     if (robot.mode !== 'rolling') continue;
     for (const other of robots) {
       if (other !== robot && ['walking', 'trapped'].includes(other.mode) && overlaps(robot, other)) {
         other.mode = 'gone';
+        robot.combo += 1;
+        music.effect('hit', robot.combo);
       }
     }
   }
@@ -184,6 +193,7 @@ function update(dt) {
       player.lives -= 1;
       player.shield = 1.5;
       player.vy = -300;
+      music.effect('damage');
     }
   }
   if (!robots.length) setState('won', '¡Fábrica despejada!', 'Jugar de nuevo');
