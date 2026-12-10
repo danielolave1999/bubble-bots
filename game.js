@@ -551,7 +551,7 @@ function updateRobot(robot, dt) {
     if (robot.timer > 0 && Math.floor(clock * 45) !== robot.trailTick) {
       robot.trailTick = Math.floor(clock * 45);
       particles.push({ x: robot.x + robot.w / 2, y: robot.y + robot.h / 2,
-        vx: -robot.direction * 55, vy: -20, life: 0.22, color: theme.playerColors[robot.owner], radius: 6 });
+        vx: -robot.direction * 55, vy: -20, life: 0.22, color: theme.playerColors[robot.owner], radius: 7, trail: true });
     }
   }
   if (robot.mode === 'trapped' && robot.timer <= 0) robot.mode = 'walking';
@@ -754,15 +754,21 @@ function rect(color, x, y, w, h) {
 }
 
 function bubble(x, y, radius, color) {
+  const glass = ctx.createRadialGradient(x - radius * 0.32, y - radius * 0.4, 0, x, y, radius);
+  glass.addColorStop(0, '#e9fbff14');
+  glass.addColorStop(0.68, '#bafcff0a');
+  glass.addColorStop(1, `${color}7a`);
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fillStyle = '#7ffbef30';
+  ctx.fillStyle = glass;
   ctx.fill();
   ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = radius > 15 ? 2 : 1.35;
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(x - radius * 0.2, y - radius * 0.2, radius * 0.48, 3.7, 4.9);
+  ctx.arc(x, y, radius * 0.76, 3.6, 4.8);
+  ctx.strokeStyle = '#fff9';
+  ctx.lineWidth = Math.max(1, radius * 0.1);
   ctx.stroke();
 }
 
@@ -780,6 +786,11 @@ function drawPlayer(player) {
     ctx.scale(1.12, 0.92);
   }
   ctx.globalAlpha = shield > 0 && Math.floor(shield * 14) % 2 ? 0.35 : 1;
+  if (botsArt.player(ctx, player, theme.palette.scene, clock, reduceMotion.matches)) {
+    if (player.charge > 0) bubble(21, 20, 5 + (0.38 - player.charge) * 24, color);
+    ctx.restore();
+    return;
+  }
   rect('#101728', -13 + stride, 27 - tuck, 11, 9);
   rect('#101728', 2 - stride, 27 - tuck, 11, 9);
   rect(i ? '#aa4e88' : theme.palette.suit, -11, 15, 22, 15);
@@ -810,18 +821,21 @@ function drawRobot(robot) {
   const x = robot.x + (trapped ? Math.sin(clock * 29) * 2 : 0);
   const y = robot.y;
   const plating = kind === 'boss' ? '#be8dff' : kind === 'shield' ? '#e4aa58' : '#f06488';
-  rect('#241e39', x, y + 5, w, h - 7);
-  rect(plating, x + 3, y + 6, w - 6, h - 12);
-  rect('#fff0bb', x + 5, y + 6, w - 10, 2);
-  const visor = x + (direction > 0 ? w * 0.42 : 4);
-  rect('#472845', visor, y + 10, w * 0.46, 9);
-  rect('#ffec9e', visor + 5, y + 12, 5, 4);
-  const step = mode === 'walking' ? Math.sin(clock * 20 + x) * 2 : 0;
-  rect('#62557b', x + 4 + step, y + h - 5, 9, 5);
-  rect('#62557b', x + w - 13 - step, y + h - 5, 9, 5);
-  if (kind === 'shield') rect('#ffd892', x + (direction > 0 ? w - 3 : -2), y + 6, 5, 19);
+  if (!botsArt.robot(ctx, { ...robot, x }, currentLevels === rooftops, clock, reduceMotion.matches)) {
+    rect('#241e39', x, y + 5, w, h - 7);
+    rect(plating, x + 3, y + 6, w - 6, h - 12);
+    rect('#fff0bb', x + 5, y + 6, w - 10, 2);
+    const visor = x + (direction > 0 ? w * 0.42 : 4);
+    rect('#472845', visor, y + 10, w * 0.46, 9);
+    rect('#ffec9e', visor + 5, y + 12, 5, 4);
+    const step = mode === 'walking' ? Math.sin(clock * 20 + x) * 2 : 0;
+    rect('#62557b', x + 4 + step, y + h - 5, 9, 5);
+    rect('#62557b', x + w - 13 - step, y + h - 5, 9, 5);
+    if (kind === 'shield') rect('#ffd892', x + (direction > 0 ? w - 3 : -2), y + 6, 5, 19);
+  }
   if (kind === 'boss') {
-    for (let i = 0; i < 4; i++) rect(i < robot.hp ? '#ffcf88' : '#614c77', x + 4 + i * 18, y - 8, 14, 4);
+    rect('#151929', x - 1, y - 18, w + 2, 8);
+    for (let i = 0; i < 4; i++) rect(i < robot.hp ? '#ffcf88' : '#614c77', x + 4 + i * 18, y - 16, 14, 4);
     if (robot.lastSide) {
       const arrowX = x + (robot.lastSide > 0 ? -15 : w + 12);
       rect('#ffcf88', arrowX, y + 23, 5, 5);
@@ -837,12 +851,14 @@ function drawRobot(robot) {
 function draw() {
   const palette = theme.palette;
   const power = generators.filter(item => item.powered).length;
-  theme.scenery(ctx, width, height, clock, power);
+  const cityPower = power && currentLevels === rooftops && levelIndex === 2 ? 2 : power;
+  const illustrated = botsArt.background(ctx, palette.scene, cityPower, clock);
+  if (!illustrated) theme.scenery(ctx, width, height, clock, power);
   ctx.save();
   if (shake && !reduceMotion.matches) {
     ctx.translate(Math.sin(clock * 160) * shake * 22, Math.cos(clock * 190) * shake * 16);
   }
-  for (const x of palette.scene === 'factory' ? [150, 480, 810] : []) {
+  for (const x of !illustrated && palette.scene === 'factory' ? [150, 480, 810] : []) {
     ctx.save();
     ctx.translate(x, 234);
     ctx.rotate(clock * 0.7 + x);
@@ -866,11 +882,18 @@ function draw() {
       ctx.fill();
       continue;
     }
-    rect(palette.floor, x, y, w, 18);
-    rect(palette.edge, x, y, w, 4);
+    const steel = ctx.createLinearGradient(0, y, 0, y + 18);
+    steel.addColorStop(0, palette.edge);
+    steel.addColorStop(0.27, palette.floor);
+    steel.addColorStop(0.82, '#172035');
+    steel.addColorStop(1, palette.floor);
+    rect('#101524b0', x + 4, y + 5, w - 4, 17);
+    rect(steel, x, y, w, 18);
+    rect(palette.trim, x, y, w, 2);
     const offset = belt ? ((clock * belt) % 25 + 25) % 25 : 0;
     for (let bolt = x + 8 + offset; bolt < x + w - 8; bolt += belt ? 25 : 35) {
-      rect(belt ? '#e4aa58' : palette.trim, bolt, y + 9, belt ? 8 : 3, 3);
+      rect('#11172b', bolt - 1, y + 8, belt ? 10 : 5, 5);
+      rect(belt ? '#e4aa58' : palette.trim, bolt, y + 9, belt ? 8 : 3, 2);
     }
   }
   for (const platform of platforms) {
@@ -893,14 +916,33 @@ function draw() {
   }
   for (const particle of particles) {
     ctx.globalAlpha = Math.min(1, particle.life * 2.5);
-    rect(particle.color, particle.x, particle.y, particle.radius, particle.radius);
+    if (particle.trail) {
+      ctx.beginPath();
+      ctx.arc(particle.x, particle.y, particle.radius * Math.min(1, particle.life * 7), 0, Math.PI * 2);
+      ctx.strokeStyle = particle.color;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = particle.color;
+      ctx.beginPath();
+      ctx.moveTo(particle.x, particle.y - 2);
+      ctx.lineTo(particle.x + particle.radius, particle.y);
+      ctx.lineTo(particle.x, particle.y + 2);
+      ctx.lineTo(particle.x - particle.radius, particle.y);
+      ctx.fill();
+    }
   }
   ctx.globalAlpha = 1;
   for (const robot of robots) drawRobot(robot);
   for (const shot of shots) bubble(shot.x + shot.w / 2, shot.y + shot.h / 2, shot.w / 2, shot.color);
   for (const player of players) if (player.lives) drawPlayer(player);
   ctx.restore();
-  rect('#12172a', 0, 0, width, 50);
+  const hudShade = ctx.createLinearGradient(0, 0, 0, 61);
+  hudShade.addColorStop(0, '#101426');
+  hudShade.addColorStop(0.75, '#101426e8');
+  hudShade.addColorStop(1, '#10142600');
+  rect(hudShade, 0, 0, width, 61);
+  rect('#42566d', 16, 45, width - 32, 1);
   ctx.font = 'bold 19px system-ui';
   ctx.textAlign = 'left';
   ctx.fillStyle = theme.playerColors[0];
