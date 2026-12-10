@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bubble Bots</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Bubble <span>Bots</span></h1>
+      <button id="start">Empezar</button>
+    </header>
+    <section class="arena" aria-label="Partida">
+      <canvas id="game" width="960" height="540" aria-label="Fábrica de Bubble Bots"></canvas>
+      <div id="status" role="status">Pulsa Empezar o Enter</div>
+    </section>
+    <div class="controls">
+      <p><strong>Jugador 1</strong> <kbd>A</kbd> <kbd>D</kbd> mover · <kbd>W</kbd> saltar · <kbd>F</kbd> disparar</p>
+      <p><strong>Jugador 2</strong> <kbd>←</kbd> <kbd>→</kbd> mover · <kbd>↑</kbd> saltar · <kbd>L</kbd> disparar</p>
+    </div>
+    <p class="tip">Atrapa a un robot de un disparo y acércate a la burbuja para lanzarla. Elimina a todos los robots para ganar. <kbd>Esc</kbd> pausa.</p>
+  </main>
+</body>
+</html>
