@@ -37,8 +37,18 @@ button {
   text-underline-offset: 4px;
 }
 .cave h1 span { color: #c5a8ff; }
-.cave .controls p:last-child strong { color: #ffe49a; }
+.controls strong, .cave .controls strong { color: var(--player-one, #78eadf); }
+.controls p:last-child strong, .cave .controls p:last-child strong { color: #ffa5d3; }
 .cave #start { background: #c5a8ff; }
+.theme-control { display: flex; align-items: center; gap: 6px; font-size: .9rem; }
+.theme-control select {
+  padding: 8px;
+  border: 1px solid #525a75;
+  border-radius: 6px;
+  background: #252b45;
+  color: #f3f2ff;
+  font: inherit;
+}
 #music, #effects {
   background: #252b45;
   color: #f3f2ff;
@@ -69,8 +79,7 @@ canvas { display: block; width: 100%; height: auto; }
 }
 .controls { padding-top: 14px; }
 .controls p { margin: 0; }
-.controls strong { margin-right: 6px; color: #78eadf; }
-.controls p:nth-child(2) strong { color: #ffc084; }
+.controls strong { margin-right: 6px; }
 kbd { padding: 1px 5px; border: 1px solid #525a75; border-radius: 4px; }
 .tip { color: #b8bed7; font-size: .9rem; line-height: 1.6; }
 details { padding: 12px; border: 1px solid #414761; border-radius: 8px; }

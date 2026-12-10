@@ -16,7 +16,6 @@ const lightRadius = 115;
 const lampLimit = 4;
 const exit = { x: 18, y: 8 };
 const gems = [[3, 7], [7, 2], [12, 7], [17, 2]];
-const colors = ['#a8e4fe', '#ffe49a'];
 const controls = [
   { move: { KeyW: [0, -1], KeyA: [-1, 0], KeyS: [0, 1], KeyD: [1, 0] }, action: 'KeyF' },
   { move: { ArrowUp: [0, -1], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowRight: [1, 0] }, action: 'KeyL' },
@@ -78,6 +77,7 @@ button.addEventListener('click', () => {
 });
 window.addEventListener('keydown', event => {
   const code = event.code;
+  if (event.target instanceof HTMLSelectElement) return;
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (code === 'Enter' && event.target instanceof HTMLElement &&
       event.target.closest('button, a')) return;
@@ -217,6 +217,8 @@ function rect(color, x, y, width, height) {
 }
 
 function drawTiles() {
+  const palette = theme.palette;
+  theme.scenery(ctx, canvas.width, canvas.height, elapsed);
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < columns; x++) {
       const left = x * tileSize;
@@ -224,20 +226,22 @@ function drawTiles() {
       const tile = grid[y][x];
       const detail = (x * 37 + y * 61) % 27;
       if (tile === 'floor') {
-        rect((x + y) % 2 ? '#292641' : '#2d2945', left, top, tileSize, tileSize);
-        rect('#393453', left + 5 + detail, top + 9 + detail, 4, 3);
+        ctx.globalAlpha = (x + y) % 2 ? 0.71 : 0.77;
+        rect(palette.floor, left, top, tileSize, tileSize);
+        ctx.globalAlpha = 1;
+        rect(palette.detail, left + 5 + detail, top + 9 + detail, 4, 3);
         continue;
       }
-      rect(tile === 'wall' ? '#38334f' : '#725f77', left, top, tileSize, tileSize);
-      rect('#24243c', left, top + 36, tileSize, 12);
-      rect(tile === 'wall' ? '#4b4664' : '#a2818e', left + 4, top + 5, 36, 3);
+      rect(tile === 'wall' ? palette.wall : palette.rock, left, top, tileSize, tileSize);
+      rect(palette.sky, left, top + 36, tileSize, 12);
+      rect(palette.edge, left + 4, top + 5, 36, 3);
       if (tile === 'rock') {
         ctx.beginPath();
         ctx.moveTo(left + 26, top + 3);
         ctx.lineTo(left + 18, top + 14);
         ctx.lineTo(left + 30, top + 22);
         ctx.lineTo(left + 21, top + 36);
-        ctx.strokeStyle = '#ffd1ae';
+        ctx.strokeStyle = palette.crack;
         ctx.lineWidth = 2;
         ctx.stroke();
       }
@@ -275,22 +279,23 @@ function drawPlayer(player) {
   const close = distance(players[0], players[1]) === 0;
   const x = position.x + (close ? (player.i === 0 ? -9 : 9) : 0);
   const y = position.y;
-  const color = colors[player.i];
+  const color = theme.playerColors[player.i];
   const moving = distance({ x: player.drawX, y: player.drawY }, player) > 0.04;
   const stride = moving ? Math.sin(elapsed * 42) * 3 : 0;
   rect('#181731', x - 12, y + 5, 24, 12);
   rect('#100f24', x - 10, y + 12 + stride, 7, 7);
   rect('#100f24', x + 3, y + 12 - stride, 7, 7);
   rect(color, x - 10, y - 3, 20, 14);
-  rect(player.i ? '#d38f61' : '#688bba', x - 11, y - 12, 22, 10);
+  rect(player.i ? '#aa4e88' : theme.palette.suit, x - 11, y - 12, 22, 10);
   rect(color, x - 8, y - 14, 16, 5);
+  theme.costume(ctx, player.i, x, y - 14, player.dx || 1);
   const toolX = x + player.dx * 15;
   const toolY = y + player.dy * 12;
   if (player.i === 0) {
     rect('#a67772', toolX - 2, toolY - 2, 4, 13);
     rect('#d5ebf8', toolX - 6, toolY - 6 - player.swing * 20, 12, 5);
   } else {
-    rect('#c4885c', toolX - 4, toolY - 5, 8, 9);
+    rect('#db79af', toolX - 4, toolY - 5, 8, 9);
     rect('#ffe49a', toolX - 3, toolY - 4, 6, 5);
   }
 }

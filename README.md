@@ -2,6 +2,8 @@
 
 Desde la cabecera puedes cambiar entre **Bubble Bots** y **Mineros de Cristal**. Los dos se ejecutan en el navegador y funcionan sin conexión.
 
+El selector **Tema** cambia el decorado, las superficies y los atuendos durante la partida. Hay siete opciones, entre ellas **Bosque de bloques**, **Jardín de corazones** y **Ciudad de superhéroes**. J2 conserva su atuendo rosado en todos los temas.
+
 Arcade cooperativo local para dos personas. Abre `index.html` en el navegador y pulsa **Empezar** o **Enter**. Funciona sin conexión y sin instalar dependencias.
 
 | Jugador | Mover | Saltar | Disparar |

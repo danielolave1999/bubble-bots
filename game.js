@@ -9,7 +9,6 @@ const defaults = [
   ['KeyA', 'KeyD', 'KeyW', 'KeyF'],
   ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyL'],
 ];
-const colors = ['#78eadf', '#ffc084'];
 const keys = new Set();
 const pressed = new Set();
 const firstPlatforms = [
@@ -204,6 +203,7 @@ button.addEventListener('click', () => {
 });
 window.addEventListener('keydown', (event) => {
   const code = event.code;
+  if (event.target instanceof HTMLSelectElement) return;
   if (rebind && !event.ctrlKey && !event.metaKey && !event.altKey) {
     event.preventDefault();
     if (!event.repeat) changeBinding(code);
@@ -328,8 +328,8 @@ function updatePlayer(player, dt) {
       nearby.timer = 1.25;
       nearby.passDelay = 0.24;
       nearby.passed = true;
-      feedback = { text: '¡Pase! · Puntos ×2', color: colors[player.i], until: clock + 1.2 };
-      burst(nearby, colors[player.i], 12);
+      feedback = { text: '¡Pase! · Puntos ×2', color: theme.playerColors[player.i], until: clock + 1.2 };
+      burst(nearby, theme.playerColors[player.i], 12);
       music.effect('launch', 3);
       return;
     }
@@ -338,7 +338,7 @@ function updatePlayer(player, dt) {
     player.firing = 0.13;
     shots.push({
       ...body(player.x + player.w / 2 - 6, player.y + 23, 12, 12),
-      vx: player.face * 480, timer: 0.62, color: colors[player.i],
+      vx: player.face * 480, timer: 0.62, color: theme.playerColors[player.i],
     });
     music.effect(player.i === 0 ? 'shotOne' : 'shotTwo');
   }
@@ -364,7 +364,7 @@ function updateRobot(robot, dt) {
     if (robot.timer > 0 && Math.floor(clock * 45) !== robot.trailTick) {
       robot.trailTick = Math.floor(clock * 45);
       particles.push({ x: robot.x + robot.w / 2, y: robot.y + robot.h / 2,
-        vx: -robot.direction * 55, vy: -20, life: 0.22, color: colors[robot.owner], radius: 6 });
+        vx: -robot.direction * 55, vy: -20, life: 0.22, color: theme.playerColors[robot.owner], radius: 6 });
     }
   }
   if (robot.mode === 'trapped' && robot.timer <= 0) robot.mode = 'walking';
@@ -399,18 +399,18 @@ function burst(actor, color, count) {
 function popRobot(robot) {
   robot.mode = 'gone';
   score += 50;
-  burst(robot, colors[robot.owner], 8);
+  burst(robot, theme.playerColors[robot.owner], 8);
 }
 
 function impact(roller, target) {
   roller.combo += 1;
   bestCombo = Math.max(bestCombo, roller.combo);
   score += 100 * roller.combo * (roller.passed ? 2 : 1);
-  burst(target, colors[roller.owner], 14);
+  burst(target, theme.playerColors[roller.owner], 14);
   if (roller.combo >= 2 || target.kind === 'boss') shake = 0.18;
   if (roller.combo >= 2) {
     const multiplier = roller.passed ? ' · Puntos ×2' : '';
-    feedback = { text: `Combo ×${roller.combo}${multiplier}`, color: colors[roller.owner], until: clock + 1.2 };
+    feedback = { text: `Combo ×${roller.combo}${multiplier}`, color: theme.playerColors[roller.owner], until: clock + 1.2 };
   }
   music.effect('hit', roller.combo);
 }
@@ -524,6 +524,7 @@ function bubble(x, y, radius, color) {
 
 function drawPlayer(player) {
   const { x, y, face, shield, grounded, vx, i, firing } = player;
+  const color = theme.playerColors[i];
   const stride = grounded && vx ? Math.sin(clock * 24) * 4 : 0;
   const tuck = grounded ? 0 : 3;
   const bob = stride ? Math.abs(stride) * 0.25 : 0;
@@ -533,22 +534,23 @@ function drawPlayer(player) {
   ctx.globalAlpha = shield > 0 && Math.floor(shield * 14) % 2 ? 0.35 : 1;
   rect('#101728', -13 + stride, 27 - tuck, 11, 9);
   rect('#101728', 2 - stride, 27 - tuck, 11, 9);
-  rect(i ? '#9a535c' : '#247c83', -11, 15, 22, 15);
-  rect(colors[i], -10, 23, 20, 4);
+  rect(i ? '#aa4e88' : theme.palette.suit, -11, 15, 22, 15);
+  rect(color, -10, 23, 20, 4);
   if (i === 0) {
     rect('#327b8b', -10, 2, 20, 15);
-    rect(colors[i], -7, 0, 14, 18);
+    rect(color, -7, 0, 14, 18);
     rect('#defff7', -5, 2, 9, 3);
     rect('#18293d', 1, 7, 12, 8);
   } else {
-    rect('#8a4b62', -11, 4, 22, 12);
-    rect(colors[i], -9, 0, 15, 6);
+    rect('#914973', -11, 4, 22, 12);
+    rect(color, -9, 0, 15, 6);
     rect('#ffdbad', -7, 7, 16, 12);
     rect('#3c2942', -4, 7, 17, 7);
     rect('#fff0c9', -2, 8, 4, 4);
   }
+  theme.costume(ctx, i, 0, 0);
   rect('#fff', 7, 9, 3, 3);
-  rect(colors[i], 8 + (firing > 0 ? 3 : 0), 18, 10, 6);
+  rect(color, 8 + (firing > 0 ? 3 : 0), 18, 10, 6);
   if (firing > 0) rect('#fff1ce', 21, 19, 4, 3);
   ctx.restore();
 }
@@ -578,23 +580,19 @@ function drawRobot(robot) {
   }
   if (mode !== 'walking') {
     ctx.globalAlpha = trapped && timer < 1.6 && Math.floor(timer * 12) % 2 ? 0.35 : 1;
-    bubble(x + w / 2, y + h / 2, 20, trapped ? robot.trapColor : colors[owner]);
+    bubble(x + w / 2, y + h / 2, 20, trapped ? robot.trapColor : theme.playerColors[owner]);
     ctx.globalAlpha = 1;
   }
 }
 
 function draw() {
-  rect('#191e34', 0, 0, width, height);
+  const palette = theme.palette;
+  theme.scenery(ctx, width, height, clock);
   ctx.save();
   if (shake && !reduceMotion.matches) {
     ctx.translate(Math.sin(clock * 160) * shake * 22, Math.cos(clock * 190) * shake * 16);
   }
-  for (let x = 24; x < width; x += 80) {
-    rect('#222941', x, 66, 5, 435);
-    rect('#252e49', x + 9, 120, 44, 218);
-    for (let y = 144; y < 330; y += 42) rect('#313c5b', x + 17, y, 28, 3);
-  }
-  for (const x of [150, 480, 810]) {
+  for (const x of palette.scene === 'factory' ? [150, 480, 810] : []) {
     ctx.save();
     ctx.translate(x, 234);
     ctx.rotate(clock * 0.7 + x);
@@ -614,15 +612,15 @@ function draw() {
       ctx.lineTo(x + w, y - rise + 14);
       ctx.lineTo(x, y + 14);
       ctx.closePath();
-      ctx.fillStyle = '#465475';
+      ctx.fillStyle = palette.edge;
       ctx.fill();
       continue;
     }
-    rect('#303955', x, y, w, 18);
-    rect('#60708d', x, y, w, 4);
+    rect(palette.floor, x, y, w, 18);
+    rect(palette.edge, x, y, w, 4);
     const offset = belt ? ((clock * belt) % 25 + 25) % 25 : 0;
     for (let bolt = x + 8 + offset; bolt < x + w - 8; bolt += belt ? 25 : 35) {
-      rect(belt ? '#e4aa58' : '#8192ae', bolt, y + 9, belt ? 8 : 3, 3);
+      rect(belt ? '#e4aa58' : palette.trim, bolt, y + 9, belt ? 8 : 3, 3);
     }
   }
   for (const particle of particles) {
@@ -637,10 +635,10 @@ function draw() {
   rect('#12172a', 0, 0, width, 50);
   ctx.font = 'bold 19px system-ui';
   ctx.textAlign = 'left';
-  ctx.fillStyle = colors[0];
+  ctx.fillStyle = theme.playerColors[0];
   ctx.fillText(`J1  ·  ${players[0].lives} vidas`, 20, 32);
   ctx.textAlign = 'right';
-  ctx.fillStyle = colors[1];
+  ctx.fillStyle = theme.playerColors[1];
   ctx.fillText(`J2  ·  ${players[1].lives} vidas`, width - 20, 32);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#d7def8';
