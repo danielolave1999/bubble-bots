@@ -26,6 +26,7 @@
   font-weight: 750;
 }
 .play:hover { text-decoration: underline; }
+.play-alt { margin-top: 9px; color: #c6e9ff; font-size: .9rem; text-underline-offset: 3px; }
 .cover { display: block; width: 100%; height: auto; background: #191729; border-bottom: 1px solid #4a4262; }
 @media (max-width: 580px) {
   .arcade-grid { grid-template-columns: 1fr; }

@@ -8,6 +8,7 @@
   <script src="music.js" defer></script>
   <script src="themes.js" defer></script>
   <script src="bots-art.js" defer></script>
+  <script src="bots-3d.js" defer></script>
   <script src="game.js" defer></script>
 </head>
 <body>
@@ -27,8 +28,11 @@
       <button id="classic" type="button" aria-pressed="true">Fábrica clásica</button>
       <button id="rooftops" type="button" aria-pressed="false">Apagón en las azoteas</button>
       <button id="new-mission" type="button" hidden>Reiniciar misión</button>
+      <a class="view-link" id="view-mode" href="index.html?vista=3d&amp;mision=azoteas">Probar vista 2.5D</a>
     </nav>
+    <p class="tip" id="view-notice" role="status" hidden></p>
     <section class="arena" aria-label="Partida">
+      <canvas id="world3d" aria-hidden="true" width="960" height="540" hidden></canvas>
       <canvas id="game" width="960" height="540" aria-label="Fábrica de Bubble Bots"></canvas>
       <div id="status" role="status">Pulsa Empezar o Enter</div>
     </section>

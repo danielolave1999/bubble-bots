@@ -40,6 +40,8 @@ Los fondos de la fábrica y de las azoteas y las hojas de sprites se generaron c
 
 Selecciona esta misión en la cabecera de Bubble Bots. Atraviesa tres azoteas, golpea los generadores con burbujas rodantes y restaura la red antes de enfrentarte al Vigía. Cada generador enciende ventanas y añade una capa musical a su sala.
 
+**Probar vista 2.5D** abre la misión con modelos, iluminación y plataformas en 3D. Ambos siguen moviéndose en un plano lateral y comparten los mismos controles y puntos de guardado de la vista 2D. Funciona sin conexión. Si el navegador no puede iniciar WebGL, el juego usa la vista 2D.
+
 - **Q (J1)** inicia una carga breve. La burbuja pesada puede atrapar a un robot con escudo de frente. **P (J2)** desvía hacia donde mira una burbuja rodante de J1 que esté cerca, y le da un impulso hacia arriba. El botón derecho del mando activa la habilidad.
 - En **Puentes de enlace**, redirigir una burbuja contra el generador alto despliega un puente opcional. También puedes activarlo con un pase si ya encendiste ese generador.
 - El juego guarda un punto de control al terminar cada sala. **Retomar misión** empieza en la siguiente, con la puntuación y las vidas guardadas. **Reiniciar misión** vuelve a la primera sala. El resumen muestra el tiempo y los objetivos de dos pases y menos de cuatro minutos.

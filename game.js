@@ -2,6 +2,29 @@
 
 const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
+const query = new URLSearchParams(location.search);
+const worldCanvas = document.querySelector('#world3d');
+const viewNotice = document.querySelector('#view-notice');
+const viewLink = document.querySelector('#view-mode');
+let worldRenderer;
+if (query.get('vista') === '3d') {
+  const use2D = () => {
+    worldRenderer = null;
+    worldCanvas.hidden = true;
+    viewNotice.textContent = 'La vista 3D no está disponible en esta sesión. Puedes jugar con la vista 2D.';
+    viewNotice.hidden = false;
+  };
+  viewLink.textContent = 'Volver a la vista 2D';
+  viewLink.href = 'index.html?mision=azoteas';
+  try {
+    worldRenderer = createBots3D(worldCanvas);
+    worldCanvas.hidden = !worldRenderer;
+    if (!worldRenderer) use2D();
+  } catch {
+    use2D();
+  }
+  worldCanvas.addEventListener('webglcontextlost', use2D);
+}
 const button = document.querySelector('#start');
 const status = document.querySelector('#status');
 const { width, height } = canvas;
@@ -849,6 +872,18 @@ function drawRobot(robot) {
 }
 
 function draw() {
+  if (worldRenderer) {
+    ctx.clearRect(0, 0, width, height);
+    worldRenderer.draw({
+      players, robots, platforms, shots, generators, particles, clock, levelIndex,
+      rooftop: currentLevels === rooftops,
+      palette: theme.palette, colors: theme.playerColors,
+      shake: reduceMotion.matches ? 0 : shake,
+      reducedMotion: reduceMotion.matches,
+    });
+    drawHud();
+    return;
+  }
   const palette = theme.palette;
   const power = generators.filter(item => item.powered).length;
   const cityPower = power && currentLevels === rooftops && levelIndex === 2 ? 2 : power;
@@ -937,6 +972,11 @@ function draw() {
   for (const shot of shots) bubble(shot.x + shot.w / 2, shot.y + shot.h / 2, shot.w / 2, shot.color);
   for (const player of players) if (player.lives) drawPlayer(player);
   ctx.restore();
+  drawHud();
+}
+
+function drawHud() {
+  const power = generators.filter(item => item.powered).length;
   const hudShade = ctx.createLinearGradient(0, 0, 0, 61);
   hudShade.addColorStop(0, '#101426');
   hudShade.addColorStop(0.75, '#101426e8');
@@ -965,7 +1005,7 @@ function draw() {
   }
 }
 
-if (new URLSearchParams(location.search).get('mision') === 'azoteas') {
+if (query.get('mision') === 'azoteas' || query.get('vista') === '3d') {
   chooseCampaign(rooftops);
 } else {
   reset();
