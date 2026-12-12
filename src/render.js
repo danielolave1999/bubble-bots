@@ -1,0 +1,281 @@
+'use strict';
+
+const factoryPalette = { trim: '#9cbbdb', suit: '#247c83' };
+let classicAnimation;
+
+function rect(color, x, y, w, h) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+}
+
+function bubble(x, y, radius, color) {
+  const glass = ctx.createRadialGradient(x - radius * 0.32, y - radius * 0.4, 0, x, y, radius);
+  glass.addColorStop(0, '#e9fbff14');
+  glass.addColorStop(0.68, '#bafcff0a');
+  glass.addColorStop(1, `${color}7a`);
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = glass;
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = radius > 15 ? 2 : 1.35;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y, radius * 0.76, 3.6, 4.8);
+  ctx.strokeStyle = '#fff9';
+  ctx.lineWidth = Math.max(1, radius * 0.1);
+  ctx.stroke();
+}
+
+function drawPlayer(player) {
+  const { x, y, face, shield, grounded, vx, i, firing } = player;
+  const color = playerColors[i];
+  const stride = grounded && vx ? Math.sin(clock * 24) * 4 : 0;
+  const tuck = grounded ? 0 : 3;
+  const bob = stride ? Math.abs(stride) * 0.25 : 0;
+  ctx.save();
+  ctx.translate(x + player.w / 2, y + bob);
+  ctx.scale(face, 1);
+  if (player.landing > 0) {
+    const squash = reduceMotion.matches ? 0 : player.landing * 1.9;
+    ctx.translate(0, player.h * squash);
+    ctx.scale(1 + squash, 1 - squash);
+  }
+  ctx.globalAlpha = shield > 0 && Math.floor(shield * 14) % 2 ? 0.66 : 1;
+  if (botsArt.technician(ctx, player, clock, reduceMotion.matches)) {
+    if (player.charge > 0) bubble(21, 20, 5 + (0.38 - player.charge) * 24, color);
+    ctx.restore();
+    return;
+  }
+  rect('#101728', -13 + stride, 27 - tuck, 11, 9);
+  rect('#101728', 2 - stride, 27 - tuck, 11, 9);
+  rect(i ? '#aa4e88' : factoryPalette.suit, -11, 15, 22, 15);
+  rect(color, -10, 23, 20, 4);
+  if (i === 0) {
+    rect('#327b8b', -10, 2, 20, 15);
+    rect(color, -7, 0, 14, 18);
+    rect('#defff7', -5, 2, 9, 3);
+    rect('#18293d', 1, 7, 12, 8);
+  } else {
+    rect('#914973', -11, 4, 22, 12);
+    rect(color, -9, 0, 15, 6);
+    rect('#ffdbad', -7, 7, 16, 12);
+    rect('#3c2942', -4, 7, 17, 7);
+    rect('#fff0c9', -2, 8, 4, 4);
+  }
+  rect('#fff', 7, 9, 3, 3);
+  rect(color, 8 + (firing > 0 ? 3 : 0), 18, 10, 6);
+  if (firing > 0) rect('#fff1ce', 21, 19, 4, 3);
+  if (player.charge > 0) bubble(21, 20, 5 + (0.38 - player.charge) * 24, color);
+  ctx.restore();
+}
+
+function drawBossAura(boss) {
+  const enraged = boss.hp <= boss.maxHp / 2;
+  const phase = Math.max(0, (boss.phasePulseUntil ?? 0) - clock);
+  const hit = Math.max(0, (boss.hitUntil ?? 0) - clock);
+  const moving = !reduceMotion.matches;
+  if (!enraged && boss.windup <= 0 && !hit) return;
+  const x = boss.x + boss.w / 2;
+  const y = boss.y + boss.h / 2;
+  const color = bosses.designs[boss.kind].color;
+  const pulse = moving ? 1 + Math.sin(clock * 12) * 0.075 : 1;
+  const radius = boss.w * 0.74 * pulse;
+  const mist = ctx.createRadialGradient(x, y, 3, x, y, radius);
+  mist.addColorStop(0, `${color}5a`);
+  mist.addColorStop(1, `${color}00`);
+  rect(mist, x - radius, y - radius, radius * 2, radius * 2);
+  ctx.save();
+  if (phase) {
+    ctx.globalAlpha = Math.min(0.9, phase / 0.6);
+    const ring = moving ? boss.w * (0.55 + (0.85 - phase) * 1.12) : boss.w * 0.8;
+    ctx.beginPath();
+    ctx.ellipse(x, y, ring, ring * 0.65, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawRobot(robot, renderedBubble) {
+  const { w, h, direction, mode, timer, kind, owner } = robot;
+  const trapped = mode === 'trapped';
+  const wobble = Math.sin((clock * 16 + robot.x * 0.02) * 1.8) * 1.5;
+  const x = robot.x + (trapped && !reduceMotion.matches ? wobble : 0);
+  const y = robot.y;
+  if (isBossKind(kind)) drawBossAura(robot);
+  if (robot.arrivesAt !== undefined) {
+    const center = x + w / 2;
+    const pod = levels[levelIndex].stage ? '#beef72' : '#ffc276';
+    rect('#191632', center - 19, y - 22, 38, 17);
+    rect(pod, center - 15, y - 19, 30, 8);
+    rect(pod, center - 12, y - 11, 3, 12);
+    rect(pod, center + 9, y - 11, 3, 12);
+    rect('#fff2c7', center - 7, y - 20, 14, 4);
+    rect('#1b172c', center - 23, robot.arrivesAt - 3, 46, 5);
+    rect(pod, center - 19, robot.arrivesAt - 5, 38, 3);
+  }
+  const plating = { boss: '#be8dff', shield: '#e4aa58', hopper: '#70dd9d', turret: '#db8af4',
+    root: '#9a6049', seed: '#ef9453', snapper: '#69ab71', snail: '#68caad', fungus: '#c38dcb',
+    piston: '#ff9a43', dona: '#e488f4' }[kind] ?? '#f06488';
+  if (!botsArt.enemy(ctx, { ...robot, x }, clock, reduceMotion.matches)) {
+    rect('#241e39', x, y + 5, w, h - 7);
+    rect(plating, x + 3, y + 6, w - 6, h - 12);
+    rect('#fff0bb', x + 5, y + 6, w - 10, 2);
+    const visor = x + (direction > 0 ? w * 0.42 : 4);
+    rect('#472845', visor, y + 10, w * 0.46, 9);
+    rect('#ffec9e', visor + 5, y + 12, 5, 4);
+    const step = mode === 'walking' ? Math.sin(clock * 20 + x) * 2 : 0;
+    rect('#62557b', x + 4 + step, y + h - 5, 9, 5);
+    rect('#62557b', x + w - 13 - step, y + h - 5, 9, 5);
+    if (kind === 'shield') rect('#ffd892', x + (direction > 0 ? w - 3 : -2), y + 6, 5, 19);
+    if (kind === 'hopper') {
+      rect('#b9fad2', x + 5, y + 1, 4, 7);
+      rect('#b9fad2', x + w - 9, y + 1, 4, 7);
+    } else if (kind === 'turret') {
+      rect('#8685ac', x + (direction > 0 ? w - 5 : -6), y + 8, 11, 6);
+    }
+  }
+  if (!renderedBubble && (trapped || mode === 'rolling')) {
+    ctx.globalAlpha = trapped && timer < 1.6 && Math.floor(timer * 12) % 2 ? 0.35 : 1;
+    bubble(x + w / 2, y + h / 2, 20, trapped ? robot.trapColor : robot.passed ? '#ffcd73' : playerColors[owner]);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function renderClassicLayer(layer, viewTop) {
+  if (lightGraphics.checked) return null;
+  try {
+    if (classicAnimation === undefined) classicAnimation = createBotsAnimation(width, height);
+    return classicAnimation?.[layer]({
+      players, robots, platforms, shots, clock, viewTop, colors: playerColors,
+      reducedMotion: reduceMotion.matches,
+    });
+  } catch {
+    classicAnimation = null;
+    return null;
+  }
+}
+
+function draw() {
+  const room = levels[levelIndex];
+  const viewTop = ascent.top();
+  const shadowFrame = renderClassicLayer('renderArena', viewTop);
+  scenery.drawBackground(room, viewTop);
+  ctx.save();
+  ctx.translate(0, -viewTop);
+  if (shake && !reduceMotion.matches) {
+    ctx.translate(Math.sin(clock * 160) * shake * 22, Math.cos(clock * 190) * shake * 16);
+  }
+  scenery.drawPlatforms(room, viewTop);
+  ascent.drawGates(viewTop);
+  if (shadowFrame) ctx.drawImage(shadowFrame, 0, viewTop);
+  greenhouse.drawCurrents();
+  terrain.draw(viewTop);
+  for (const particle of particles) {
+    ctx.globalAlpha = Math.min(1, particle.life * 2.5);
+    if (particle.trail) {
+      ctx.beginPath();
+      ctx.arc(particle.x, particle.y, particle.radius * Math.min(1, particle.life * 7), 0, Math.PI * 2);
+      ctx.strokeStyle = particle.color;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    } else if (particle.flare && !reduceMotion.matches) {
+      ctx.strokeStyle = particle.color;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(particle.x, particle.y);
+      ctx.lineTo(particle.x - particle.vx * 0.045, particle.y - particle.vy * 0.045);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = particle.color;
+      ctx.beginPath();
+      ctx.moveTo(particle.x, particle.y - 2);
+      ctx.lineTo(particle.x + particle.radius, particle.y);
+      ctx.lineTo(particle.x, particle.y + 2);
+      ctx.lineTo(particle.x - particle.radius, particle.y);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  const bubbleFrame = renderClassicLayer('renderBubbles', viewTop);
+  for (const robot of robots) drawRobot(robot, Boolean(bubbleFrame));
+  if (bubbleFrame) {
+    ctx.drawImage(bubbleFrame, 0, viewTop);
+  } else {
+    for (const shot of shots) bubble(shot.x + shot.w / 2, shot.y + shot.h / 2, shot.w / 2, shot.color);
+  }
+  for (const player of players) if (player.lives) drawPlayer(player);
+  combat.draw();
+  ctx.restore();
+  drawHud();
+  presentation.draw();
+}
+
+function drawHud() {
+  const room = levels[levelIndex];
+  const accent = scenery.accent(room);
+  const hudShade = ctx.createLinearGradient(0, 0, 0, 86);
+  hudShade.addColorStop(0, '#131226');
+  hudShade.addColorStop(0.68, '#15172cde');
+  hudShade.addColorStop(1, '#15172c00');
+  rect(hudShade, 0, 0, width, 86);
+  rect(`${accent}7e`, 0, 0, width, 2);
+  rect(accent, 0, 0, 32, 3);
+  rect(accent, width - 32, 0, 32, 3);
+  for (const player of players) {
+    if (!joinsRound(player.i)) continue;
+    ctx.textAlign = player.i ? 'right' : 'left';
+    ctx.font = 'bold 15px system-ui';
+    ctx.fillStyle = playerColors[player.i];
+    const lives = player.lives === Infinity ? 'Vidas ∞' : `${player.lives} vidas`;
+    const name = isSolo() ? 'Solo' : `J${player.i + 1}`;
+    const x = player.i ? width - 20 : 20;
+    ctx.fillText(`${name} · ${lives}`, x, 21);
+    ctx.font = '900 30px ui-monospace, monospace';
+    ctx.lineWidth = 5;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#101323';
+    ctx.fillStyle = player.i ? '#ffa8dd' : '#83ffdb';
+    const points = String(player.points).padStart(6, '0');
+    ctx.strokeText(points, x, 49);
+    ctx.fillText(points, x, 49);
+  }
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#d7def8';
+  ctx.font = 'bold 19px system-ui';
+  const stage = stageOf(levelIndex);
+  const boss = robots.find(actor => isBossKind(actor.kind));
+  ctx.fillText(`${stage.name} · ${levelIndex - stage.start + 1}/${stage.end - stage.start} · ${room.name}`, width / 2, 21);
+  if (boss) {
+    const { color, name } = bosses.designs[boss.kind];
+    ctx.font = '900 19px "Courier New", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = color;
+    ctx.fillText(boss.hp ? name.toUpperCase() : '¡JEFE DERROTADO!', width / 2 - 60, 47);
+    const barX = width / 2 - 49;
+    rect('#161225', barX - 4, 32, 244, 18);
+    for (let i = 0; i < boss.maxHp; i++) {
+      rect(i < boss.hp ? color : '#594467', barX + i * 40, 36, 35, 10);
+      if (i < boss.hp) rect('#fff0e6', barX + i * 40, 36, 35, 2);
+    }
+  } else {
+    ctx.font = '14px system-ui';
+    const objective = combat.comboLabel();
+    const opponents = levelIndex >= greenhouseStart ? 'criaturas' : 'robots';
+    const route = ascent.label();
+    const roomSummary = route || `${robots.length} ${opponents} · ${score} puntos · Combo máx. ×${bestCombo}`;
+    ctx.fillText(`${roomSummary}${objective}`, width / 2, 41);
+  }
+  combat.drawHud();
+  if (feedback && feedback.until > clock) {
+    ctx.font = 'bold 16px system-ui';
+    ctx.textAlign = 'center';
+    const boxWidth = ctx.measureText(feedback.text).width + 22;
+    rect('#12172a', (width - boxWidth) / 2, 57, boxWidth, 25);
+    ctx.fillStyle = feedback.color;
+    ctx.fillText(feedback.text, width / 2, 75);
+  }
+}
+

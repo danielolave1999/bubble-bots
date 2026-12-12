@@ -5,51 +5,179 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bubble Bots</title>
   <link rel="stylesheet" href="style.css">
-  <script src="music.js" defer></script>
-  <script src="themes.js" defer></script>
-  <script src="bots-art.js" defer></script>
-  <script src="bots-3d.js" defer></script>
-  <script src="game.js" defer></script>
+  <script src="src/music-tracks.js" defer></script>
+  <script src="src/music.js" defer></script>
+  <script src="src/art.js" defer></script>
+  <script src="vendor/three.min.js" defer></script>
+  <script src="src/arena-3d.js" defer></script>
+  <script src="src/ascent-layouts.js" defer></script>
+  <script src="src/levels.js" defer></script>
+  <script src="src/ascent.js" defer></script>
+  <script src="src/terrain.js" defer></script>
+  <script src="src/greenhouse.js" defer></script>
+  <script src="src/bosses.js" defer></script>
+  <script src="src/prizes.js" defer></script>
+  <script src="src/combat.js" defer></script>
+  <script src="src/presentation.js" defer></script>
+  <script src="src/scenery.js" defer></script>
+  <script src="src/render.js" defer></script>
+  <script src="src/lan.js" defer></script>
+  <script src="src/game.js" defer></script>
 </head>
-<body>
+<body class="factory-layout">
   <main>
     <header>
       <h1>Bubble <span>Bots</span></h1>
       <div class="actions">
-        <a class="game-link" href="arcade.html">Sala de juegos</a>
-        <a class="game-link" href="mineros.html">Mineros de Cristal</a>
-        <label class="theme-control">Tema <select id="theme"></select></label>
-        <button id="music" type="button" aria-label="Música de fondo" aria-pressed="true">Música activada</button>
-        <button id="effects" type="button" aria-label="Efectos de sonido" aria-pressed="true">Efectos activados</button>
+        <span id="lan-indicator" hidden></span>
+        <button id="fullscreen" type="button" aria-pressed="false">Pantalla completa</button>
+        <button id="open-guide" type="button" aria-haspopup="dialog" aria-keyshortcuts="Escape">Menú <kbd>Esc</kbd></button>
         <button id="start" type="button">Empezar</button>
       </div>
     </header>
-    <nav class="missions" aria-label="Misiones">
-      <button id="classic" type="button" aria-pressed="true">Fábrica clásica</button>
-      <button id="rooftops" type="button" aria-pressed="false">Apagón en las azoteas</button>
-      <button id="new-mission" type="button" hidden>Reiniciar misión</button>
-      <a class="view-link" id="view-mode" href="index.html?vista=3d&amp;mision=azoteas">Probar vista 2.5D</a>
-    </nav>
-    <p class="tip" id="view-notice" role="status" hidden></p>
     <section class="arena" aria-label="Partida">
-      <canvas id="world3d" aria-hidden="true" width="960" height="540" hidden></canvas>
-      <canvas id="game" width="960" height="540" aria-label="Fábrica de Bubble Bots"></canvas>
+      <canvas id="game" width="1280" height="648" aria-label="Fábrica de Bubble Bots"></canvas>
       <div id="status" role="status">Pulsa Empezar o Enter</div>
+      <dialog id="guide" aria-labelledby="guide-title">
+        <div class="guide-heading">
+          <h2 id="guide-title">Menú de juego</h2>
+          <form method="dialog"><button id="close-guide" type="submit" autofocus>Volver</button></form>
+        </div>
+        <nav class="menu-sections" aria-label="Secciones del menú">
+          <button type="button" aria-pressed="true" aria-controls="menu-game">Partida</button>
+          <button type="button" aria-pressed="false" aria-controls="menu-manual">Manual</button>
+          <button type="button" aria-pressed="false" aria-controls="menu-audio">Sonido</button>
+          <button type="button" aria-pressed="false" aria-controls="menu-controls">Controles</button>
+          <button type="button" aria-pressed="false" aria-controls="menu-medals">Medallas</button>
+        </nav>
+        <section id="menu-game" aria-label="Partida">
+          <label class="play-mode">Jugadores
+            <select id="play-mode">
+              <option value="coop">Dos jugadores</option>
+              <option value="solo-1">En solitario · Técnico turquesa</option>
+              <option value="solo-2">En solitario · Técnica rosa</option>
+            </select>
+          </label>
+          <label class="play-mode">Etapa inicial
+            <select id="stage-start">
+              <option value="0">Etapa 1 · Fábrica</option>
+              <option value="greenhouse" disabled>Etapa 2 · Invernadero desbordado</option>
+            </select>
+          </label>
+          <p id="stage-lock">Completa Fábrica en partida normal para desbloquear el Invernadero.</p>
+          <label class="play-mode">Vidas por jugador
+            <select id="starting-lives">
+              <option value="3">3 vidas</option>
+              <option value="5">5 vidas</option>
+              <option value="10">10 vidas</option>
+              <option value="20">20 vidas</option>
+              <option value="50">50 vidas</option>
+              <option value="unlimited">Vidas infinitas</option>
+            </select>
+          </label>
+          <p>Se aplica al empezar o repetir una partida. En red, el anfitrión elige para ambos.</p>
+          <label><input id="light-graphics" type="checkbox"> Gráficos ligeros</label>
+          <div class="practice-controls">
+            <label><input id="practice" type="checkbox"> Modo práctica</label>
+            <label id="practice-picker">Nivel inicial <select id="practice-level"></select></label>
+          </div>
+          <p>En práctica puedes empezar en cualquier nivel. J1 tiene vidas infinitas en cooperativo y en solitario las tiene el técnico elegido.</p>
+          <fieldset class="lan-panel">
+            <legend>Dos PC en red local</legend>
+            <p id="lan-status" role="status">Para jugar desde dos PC, abre «Jugar en red.cmd».</p>
+            <div id="lan-controls" hidden>
+              <button id="lan-create" type="button">Crear sala</button>
+              <form id="lan-join">
+                <label for="lan-code">Código de la sala</label>
+                <input id="lan-code" name="code" type="text" maxlength="6" pattern="[0-9A-Fa-f]{6}"
+                  autocomplete="off" autocapitalize="characters" required>
+                <button type="submit">Unirse</button>
+              </form>
+              <ul id="lan-invite" aria-label="Enlaces para el segundo PC"></ul>
+              <button id="lan-leave" type="button" hidden>Salir de la sala</button>
+              <button id="lan-local" type="button">Jugar en este PC</button>
+            </div>
+          </fieldset>
+        </section>
+        <section id="menu-manual" aria-label="Manual" hidden>
+        <h3>Combos</h3>
+        <p id="guide-stats"></p>
+        <p><strong>Botín y premios.</strong> Los enemigos sueltan donas, batidos, tostadas y trofeos que suman puntos al recogerlos. Al limpiar la sala tienes siete segundos para juntar los premios grandes. La partida avanza al recogerlos todos o al terminar la cuenta. Los jefes dejan un premio adicional.</p>
+        <dl>
+          <div>
+            <dt>Captura y lanzamiento</dt>
+            <dd id="launch-guide"></dd>
+          </div>
+          <div id="pass-guide">
+            <dt>Pase cooperativo</dt>
+            <dd>Dispara cerca de una burbuja lanzada por tu compañero para cambiar su dirección. Los golpes tras el pase valen el doble.</dd>
+          </div>
+          <div id="factory-chain">
+            <dt>Reacción en cadena</dt>
+            <dd>Prepara varios enemigos atrapados. Una burbuja rodante activa las que golpea. Los combos de 2, 4 y 6 impactos sueltan celdas. La barra sobre un enemigo atrapado indica cuánto falta para que escape.</dd>
+          </div>
+          <div><dt>Señales de combate</dt><dd>Un pase deja un aro dorado y un rebote contra un muro o borde deja uno celeste. El número que sube desde un enemigo muestra los puntos ganados. El tono del impacto se vuelve más agudo con cada golpe de la cadena. Recoge los núcleos de Fábrica o las semillas del Invernadero para ganar 125 puntos y energía.</dd></div>
+        </dl>
+        <h3>Habilidades</h3>
+        <div id="factory-tip">
+          <p>J1 carga tiros que atraviesan escudos. J2 eleva burbujas rodantes o activa un pulso magnético. Usa el impulso para esquivar y baja por una plataforma para cambiar de ruta.</p>
+          <p><strong>Salto asistido.</strong> Pulsa Saltar justo antes de caer sobre una burbuja atrapada para rebotar más alto. La burbuja seguirá donde estaba.</p>
+          <p><strong>Módulo magnético.</strong> En Cintas de carga, recoge el módulo turquesa. Tu próximo lanzamiento se curvará hacia arriba al tocar una cinta.</p>
+          <p><strong>Ascensos.</strong> Derrota a los enemigos de cada tramo para abrir la compuerta. Al cruzarla, tu compañero se reúne contigo si quedó abajo. Sube hasta la baliza para abrir la ronda de premios.</p>
+          <p><strong>Guardianes.</strong> Pistón Chueco lanza dos ondas sobre su pasarela. Doña Espora dispara en abanico. Aguantan varios tiros y dejan un trofeo de 325 puntos. Prepara varios disparos o usa burbujas pesadas para atraparlos.</p>
+          <p><strong>Peligros del mapa.</strong> La señal de exclamación avisa antes de que pase una llama, una espora o salga un chorro. Salta o usa el impulso. Puedes apagar una llama o dispersar una espora con un disparo. Salta sobre las flechas turquesa para subir más alto.</p>
+          <p>La alerta intensifica los ataques a los 48 segundos. La cuenta aparece arriba durante la partida.</p>
+          <p id="rescue-guide"><strong>Rescate.</strong> Si tu compañero se queda sin vidas, recoge la celda de rescate y llévala hasta su baliza. Puedes reactivarlo una vez por nivel.</p>
+          <p><strong>Boss Stage.</strong> Los refuerzos llegan desde el techo. Espera a que aterricen para atraparlos y usarlos contra el jefe. Las líneas iluminadas anuncian por dónde viene el próximo ataque.</p>
+          <p><strong>Capataz.</strong> Salta por encima de la descarga o cambia de altura. Lanza una burbuja rodante hacia la válvula abierta. La válvula cambia de lado con cada impacto y sube a las galerías superiores a mitad de vida. Cruza por el paso inferior o usa los topes para rebotar la burbuja.</p>
+          <p><strong>Raíz Madre.</strong> Las marcas del suelo avisan dónde brotarán raíces. Lanza desde un balcón al bulbo cuando aparezca «¡LANZA!». A mitad de vida se activa el riego. Lanza hacia una corriente para elevar la burbuja al nuevo bulbo.</p>
+          <p id="guide-challenge"></p>
+        </div>
+        <div id="overdrive-guide">
+          <h3>Sobrecarga <span id="overdrive-keys"></span></h3>
+          <p>Completa la barra al 100 % atrapando enemigos, encadenando golpes o recogiendo celdas. Al activarla, una onda atrapa enemigos cercanos, lanza las burbujas ya preparadas y borra proyectiles. Durante 7 segundos tus disparos son pesados y el impulso recarga más rápido. En práctica empiezas con la barra llena.</p>
+        </div>
+        </section>
+        <section id="menu-audio" aria-label="Sonido" hidden>
+          <div class="actions">
+            <button id="music" type="button" aria-label="Música de fondo" aria-pressed="true">Música activada</button>
+            <button id="effects" type="button" aria-label="Efectos de sonido" aria-pressed="true">Efectos activados</button>
+          </div>
+        </section>
+        <section id="menu-controls" aria-label="Controles" hidden>
+          <p>Selecciona una acción y pulsa la tecla que quieras usar. J1 y J2 pueden compartir teclas. Si la tecla ya se usa en el mismo jugador, sus dos acciones intercambian las teclas.</p>
+          <p id="binding-status" role="status"></p>
+          <div id="bindings"></div>
+          <button id="restore" type="button">Restablecer teclas</button>
+          <p id="pads" role="status"></p>
+          <p>En un mando usa la cruceta o palanca izquierda para moverte, el botón inferior para saltar, el izquierdo o el gatillo derecho para disparar, y el botón derecho para la habilidad. Start abre el menú durante la partida, igual que <kbd>Esc</kbd> en el teclado. En la fábrica, usa abajo para descender, LB para el impulso y RB para la sobrecarga.</p>
+        </section>
+        <section id="menu-medals" aria-label="Medallas" hidden>
+          <p id="medal-mode"></p>
+          <div class="medal-table">
+            <table>
+              <thead><tr><th scope="col">Sala</th><th scope="col">Tiempo</th><th scope="col">Cadena</th><th scope="col">Reto</th></tr></thead>
+              <tbody id="medal-results"></tbody>
+            </table>
+          </div>
+          <p>✓ indica una medalla. Se guardan el mejor tiempo, la mejor cadena y el reto cumplido por sala en partidas normales.</p>
+        </section>
+      </dialog>
     </section>
-    <div class="controls">
-      <p><strong>Jugador 1</strong> <span id="keys-1"></span></p>
-      <p><strong>Jugador 2</strong> <span id="keys-2"></span></p>
+    <div id="touch-controls" aria-label="Controles táctiles">
+      <div>
+        <button type="button" data-action="left" aria-label="Izquierda">←</button>
+        <button type="button" data-action="right" aria-label="Derecha">→</button>
+        <button type="button" data-action="drop" aria-label="Bajar">↓</button>
+      </div>
+      <div>
+        <button type="button" data-action="jump">Saltar</button>
+        <button type="button" data-action="fire">Disparar</button>
+        <button type="button" data-action="ability">Habilidad</button>
+        <button type="button" data-action="dash">Impulso</button>
+        <button type="button" data-action="overdrive">Sobrecarga</button>
+      </div>
     </div>
-    <p class="tip">Dispara para atrapar y toca la burbuja para lanzarla. Dispara cerca de una burbuja lanzada por tu compañero para redirigirla. <kbd>Esc</kbd> pausa.</p>
-    <p id="mission-tip" class="tip" hidden>Golpea los generadores con burbujas rodantes. J1 puede cargar una burbuja pesada y J2 desviar una en el aire. En un mando, usa el botón derecho para la habilidad.</p>
-    <details>
-      <summary>Teclas y mandos</summary>
-      <div id="bindings"></div>
-      <button id="restore" type="button">Restablecer teclas</button>
-      <p class="tip" id="binding-status" role="status"></p>
-      <p class="tip" id="pads" role="status"></p>
-      <p class="tip">Mandos compatibles con el mapa estándar. Cruceta o palanca izquierda para mover, botón inferior para saltar, botón izquierdo o gatillo derecho para disparar y Start para pausar.</p>
-    </details>
   </main>
 </body>
 </html>

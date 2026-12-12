@@ -1,0 +1,1139 @@
+'use strict';
+
+const canvas = document.querySelector('#game');
+const fullscreen = document.querySelector('#fullscreen');
+const gamePage = canvas.closest('main');
+const ctx = canvas.getContext('2d');
+const button = document.querySelector('#start');
+const status = document.querySelector('#status');
+const { width, height } = canvas;
+const playerColors = ['#78eadf', '#ffa5d3'];
+const defaults = [
+  ['KeyA', 'KeyD', 'KeyW', 'KeyF', 'KeyQ', 'KeyE', 'KeyR', 'KeyS'],
+  ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyL', 'KeyP', 'KeyO', 'KeyI', 'ArrowDown'],
+];
+const keys = new Set();
+const pressed = new Set();
+const inputActions = ['left', 'right', 'jump', 'fire', 'ability', 'dash', 'overdrive', 'drop'];
+const inputBits = Object.fromEntries(inputActions.map((action, index) => [action, 1 << index]));
+const touchPointers = new Map();
+let touchEdges = 0;
+const touchControls = document.querySelector('#touch-controls');
+touchControls.addEventListener('pointerdown', event => {
+  const button = event.target.closest('[data-action]');
+  if (!button || state !== 'playing' || guide.open) return;
+  event.preventDefault();
+  button.setPointerCapture(event.pointerId);
+  const bit = inputBits[button.dataset.action];
+  touchPointers.set(event.pointerId, bit);
+  touchEdges |= bit;
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  touchControls.addEventListener(type, event => touchPointers.delete(event.pointerId));
+}
+function clearTouch() {
+  touchPointers.clear();
+  touchEdges = 0;
+}
+window.addEventListener('blur', clearTouch);
+document.addEventListener('visibilitychange', clearTouch);
+const levels = combat.levels;
+const greenhouseStart = levels.findIndex(level => level.stage === 'greenhouse');
+const stages = [
+  { name: 'Fábrica', start: 0, end: greenhouseStart },
+  { name: 'Invernadero desbordado', start: greenhouseStart, end: levels.length },
+];
+const guide = document.querySelector('#guide');
+const guideTitle = document.querySelector('#guide-title');
+const closeGuide = document.querySelector('#close-guide');
+const overdriveKeys = document.querySelector('#overdrive-keys');
+const practice = document.querySelector('#practice');
+const practiceLevel = document.querySelector('#practice-level');
+const playMode = document.querySelector('#play-mode');
+const stageStart = document.querySelector('#stage-start');
+const stageLock = document.querySelector('#stage-lock');
+const startingLives = document.querySelector('#starting-lives');
+function readLocal(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+  catch { return fallback; }
+}
+function writeLocal(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); }
+  catch { /* The game can still run when storage is unavailable. */ }
+}
+let greenhouseUnlocked = readLocal('bubble-bots-greenhouse-unlocked', false) === true;
+const lightGraphics = document.querySelector('#light-graphics');
+lightGraphics.checked = readLocal('bubble-bots-light-graphics', false) === true;
+lightGraphics.addEventListener('change', () => writeLocal('bubble-bots-light-graphics', lightGraphics.checked));
+
+fullscreen.hidden = !document.fullscreenEnabled || !gamePage.requestFullscreen;
+fullscreen.addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement === gamePage) await document.exitFullscreen();
+    else await gamePage.requestFullscreen();
+  } catch {
+    fullscreen.textContent = 'Reintentar pantalla completa';
+  }
+});
+document.addEventListener('fullscreenchange', () => {
+  const active = document.fullscreenElement === gamePage;
+  fullscreen.textContent = active ? 'Salir de pantalla completa' : 'Pantalla completa';
+  fullscreen.setAttribute('aria-pressed', String(active));
+});
+const savedLives = readLocal('bubble-bots-starting-lives', '3');
+if (Array.from(startingLives.options).some(option => option.value === savedLives)) {
+  startingLives.value = savedLives;
+}
+let lifeLimit = 3;
+
+const savedControls = readLocal('bubble-bots-keys', null);
+const validCode = /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right)|Control(Left|Right)|Numpad([0-9]|Add|Subtract|Multiply|Divide|Decimal)|Backquote|Minus|Equal|Bracket(Left|Right)|Backslash|Semicolon|Quote|Comma|Period|Slash)$/;
+const validBindings = Array.isArray(savedControls) && savedControls.length === 2 &&
+  savedControls.every(row => Array.isArray(row) && row.length >= 4 && row.length <= defaults[0].length &&
+    row.every(code => typeof code === 'string' && validCode.test(code)) &&
+    new Set(row).size === row.length);
+const controls = validBindings ? savedControls : defaults.map(row => [...row]);
+for (const [i, row] of controls.entries()) {
+  while (row.length < defaults[i].length) {
+    const fallback = Array.from('QPERTOIUYBNMCVXZGHJKSWADF').map(letter => `Key${letter}`);
+    const otherDefaults = defaults[1 - i].slice(controls[1 - i].length);
+    row.push([defaults[i][row.length], ...fallback].find(code =>
+      !controls.flat().includes(code) && !otherDefaults.includes(code)));
+  }
+}
+let record;
+let players, robots, shots, platforms, particles, state, levelIndex, score, bestCombo;
+let elapsed = 0, passes = 0;
+let clock = 0;
+let shake = 0;
+let feedback;
+let localSettings;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function body(x, y, w, h) {
+  return { x, y: y - h, w, h, vx: 0, vy: 0, grounded: true };
+}
+
+function setState(next, message, label) {
+  if (next !== 'playing') clearTouch();
+  state = next;
+  music.setPlaying(next === 'playing', next === 'won' || next === 'lost');
+  status.hidden = next === 'playing';
+  status.textContent = message;
+  button.textContent = label;
+  closeGuide.textContent = next === 'paused' ? 'Continuar' : 'Volver';
+  guideTitle.textContent = next === 'paused' ? 'Pausa' : 'Menú de juego';
+  button.disabled = lan.inRoom() && (lan.isGuest() || !lan.connected());
+  practice.disabled = practiceLevel.disabled = next === 'playing' || lan.isGuest();
+  playMode.disabled = next === 'playing' || lan.inRoom();
+  stageStart.disabled = next === 'playing' || practiceLevel.value !== '' || lan.isGuest();
+  startingLives.disabled = next === 'playing' || lan.isGuest();
+}
+
+function stageOf(index) {
+  return index >= greenhouseStart ? stages[1] : stages[0];
+}
+
+function isBossKind(kind) {
+  return Object.hasOwn(bosses.designs, kind);
+}
+
+function refreshStageLock() {
+  stageStart.options[1].disabled = !greenhouseUnlocked;
+  stageLock.hidden = greenhouseUnlocked;
+}
+
+function unlockGreenhouse() {
+  if (practice.checked || greenhouseUnlocked) return;
+  greenhouseUnlocked = true;
+  writeLocal('bubble-bots-greenhouse-unlocked', true);
+  refreshStageLock();
+}
+
+function isSolo() {
+  return !lan.inRoom() && playMode.value !== 'coop';
+}
+
+function joinsRound(index) {
+  return !isSolo() || playMode.value === `solo-${index + 1}`;
+}
+
+function inputSlot(index) {
+  return isSolo() ? 0 : index;
+}
+
+function isLocalPlayer(index) {
+  return !lan.inRoom() || index === (lan.isGuest() ? 1 : 0);
+}
+
+function recordKey() {
+  const key = isSolo() ? 'bubble-bots-record-solo' : 'bubble-bots-record';
+  return initialLevel() >= greenhouseStart ? `${key}-greenhouse` : key;
+}
+
+function initialLevel() {
+  if (practiceLevel.value !== '') return Number(practiceLevel.value);
+  return greenhouseUnlocked && Number(stageStart.value) === greenhouseStart ? greenhouseStart : 0;
+}
+
+function medalKey() {
+  return isSolo() ? 'bubble-bots-medals-solo' : 'bubble-bots-medals-coop';
+}
+
+function medalResults() {
+  const saved = readLocal(medalKey(), {});
+  if (!Array.isArray(saved)) return typeof saved === 'object' && saved !== null ? saved : {};
+  const oldOrder = ['assembly', 'belts', 'foreman', 'seedbeds', 'channels', 'mother'];
+  return Object.fromEntries(oldOrder.map((id, index) => [id, saved[index]]));
+}
+
+function renderMedals() {
+  const results = medalResults();
+  document.querySelector('#medal-mode').textContent = isSolo() ? 'Récords en solitario' : 'Récords cooperativos';
+  document.querySelector('#medal-results').replaceChildren(...levels.map(level => {
+    const result = results[level.id];
+    const time = result?.time;
+    const chain = result?.chain;
+    const row = document.createElement('tr');
+    for (const [i, label] of [level.name,
+      `${Number.isFinite(time) ? `${time <= level.medalTime ? '✓ ' : ''}${time.toFixed(1)} s` : '—'} / ≤${level.medalTime} s`,
+      `${Number.isFinite(chain) ? `${chain >= level.medalChain ? '✓ ' : ''}×${chain}` : '—'} / meta ×${level.medalChain}`,
+      result?.challenge ? '✓ Cumplido' : '—',
+    ].entries()) {
+      const cell = document.createElement(i === 0 ? 'th' : 'td');
+      if (i === 0) cell.scope = 'row';
+      cell.textContent = label;
+      row.append(cell);
+    }
+    return row;
+  }));
+}
+
+function saveMedals() {
+  if (practice.checked) return;
+  const results = medalResults();
+  const id = levels[levelIndex].id;
+  const previous = results[id];
+  const metrics = combat.roomMetrics();
+  results[id] = {
+    time: Math.min(Number.isFinite(previous?.time) ? previous.time : Infinity, metrics.time),
+    chain: Math.max(Number.isFinite(previous?.chain) ? previous.chain : 0, metrics.chain),
+    challenge: Boolean(previous?.challenge || metrics.challenge),
+  };
+  writeLocal(medalKey(), results);
+}
+
+function roomMedalSummary() {
+  const { time, chain, challenge } = combat.roomMetrics();
+  const { medalTime, medalChain } = levels[levelIndex];
+  const earned = Number(time <= medalTime) + Number(chain >= medalChain) + Number(challenge);
+  return `Medallas de la sala ${earned}/3 · ${time.toFixed(1)} s · Cadena ×${chain}`;
+}
+
+function readyMessage() {
+  if (lan.awaitingChoice()) {
+    setState('ready', 'Crea una sala o únete para jugar en red.', 'Abrir menú de partida');
+    return;
+  }
+  if (practice.checked) {
+    setState('ready', `Práctica · ${stageOf(levelIndex).name}\n${levels[levelIndex].name}`, 'Empezar práctica');
+    return;
+  }
+  setState('ready', `Bubble Bots · ${stageOf(levelIndex).name}\nPulsa Empezar o Enter\nRécord local: ${record}`, 'Empezar');
+}
+
+function preparePractice() {
+  reset();
+  readyMessage();
+}
+practice.addEventListener('change', preparePractice);
+practiceLevel.addEventListener('change', preparePractice);
+stageStart.addEventListener('change', preparePractice);
+playMode.addEventListener('change', () => {
+  preparePractice();
+  drawBindings();
+});
+function reset() {
+  presentation.clear();
+  music.rewind();
+  score = bestCombo = passes = elapsed = 0;
+  record = Math.max(0, Number(readLocal(recordKey(), 0)) || 0);
+  lifeLimit = startingLives.value === 'unlimited' ? Infinity : Number(startingLives.value);
+  if (practice.checked) loadLevel(initialLevel(), [Infinity, isSolo() ? Infinity : lifeLimit], [100, 100]);
+  else loadLevel(initialLevel(), [lifeLimit, lifeLimit]);
+}
+
+startingLives.addEventListener('change', () => {
+  writeLocal('bubble-bots-starting-lives', startingLives.value);
+  if (state === 'ready') preparePractice();
+});
+
+function makeRobot(x, y, direction, kind = 'worker') {
+  const boss = bosses.designs[kind];
+  const design = boss ?? combat.guardian(kind);
+  const hp = boss?.hp ?? 1;
+  const robot = {
+    ...body(x, y, design?.width ?? 30, design?.height ?? 28),
+    direction, kind, mode: 'walking', timer: 0, hp, maxHp: hp,
+  };
+  return boss ? bosses.configure(robot) : combat.configure(robot);
+}
+
+function loadLevel(index, lives, energy = [0, 0], points = [0, 0]) {
+  levelIndex = index;
+  const level = levels[index];
+  labelRoom(level);
+  music.setTrack(roomTrack());
+  platforms = level.platforms.map(platform => ({
+    ...platform, homeX: platform.x, homeY: platform.y, shift: 0, shiftY: 0,
+  }));
+  ascent.reset(level);
+  terrain.reset(level);
+  const spawns = level.spawns ?? (index === greenhouseStart - 1 ? [437, 825] : [525, 725]);
+  players = spawns.map((x, i) => ({
+    ...body(x, combat.ground, 28, 36), i, face: i ? -1 : 1, lives: joinsRound(i) ? lives[i] : 0,
+    shield: index ? 1.5 : 0, cooldown: 0, firing: 0, landing: 0, ability: 0, charge: 0,
+    energy: energy[i], dash: 0, dashCooldown: 0, overdrive: 0, overdriveFlash: 0, pulse: 0,
+    dropTimer: 0, jumpBuffer: 0, magnetReady: false, points: points[i],
+  }));
+  robots = (level.ascent?.[0].robots ?? level.robots).map(args => {
+    const actor = makeRobot(...args);
+    return level.boss && !isBossKind(actor.kind) ? bosses.fromCeiling(actor) : actor;
+  });
+  shots = [];
+  particles = [];
+  shake = 0;
+  feedback = null;
+  combat.reset();
+}
+
+function labelRoom(level) {
+  canvas.setAttribute('aria-label', `Bubble Bots · ${level.name}`);
+  document.body.style.setProperty('--room-accent', scenery.accent(level));
+}
+
+function networkFrame() {
+  return {
+    levelIndex, state, message: status.textContent, practice: practice.checked, lifeSetting: startingLives.value,
+    clock, shake, feedback, score, bestCombo, passes, players, robots, shots, platforms, particles,
+    track: music.trackName(), ascent: ascent.view(), combat: combat.view(), bosses: bosses.view(),
+    greenhouse: greenhouse.view(), terrain: terrain.view(), presentation: presentation.view(),
+  };
+}
+
+function applyNetworkFrame(view) {
+  if (!levels[view.levelIndex]) return;
+  if (levelIndex !== view.levelIndex) {
+    levelIndex = view.levelIndex;
+    labelRoom(levels[levelIndex]);
+    ascent.reset(levels[levelIndex]);
+    terrain.reset(levels[levelIndex]);
+  }
+  ({ clock, shake, feedback, score, bestCombo, passes, players, robots, shots, platforms, particles } = view);
+  for (const player of players) if (player.lives === null) player.lives = Infinity;
+  ascent.show(view.ascent);
+  combat.show(view.combat);
+  bosses.show(view.bosses);
+  greenhouse.show(view.greenhouse);
+  terrain.show(view.terrain);
+  presentation.show(view.presentation);
+  if (practice.checked !== view.practice) {
+    practice.checked = view.practice;
+  }
+  if (view.lifeSetting !== undefined && startingLives.value !== view.lifeSetting) {
+    startingLives.value = view.lifeSetting;
+  }
+  if (practiceLevel.value !== String(levelIndex)) practiceLevel.value = String(levelIndex);
+  music.setTrack(view.track);
+  const message = view.state === 'ready' ? 'Partida en red · Esperando que J1 empiece' : view.message;
+  if (state !== view.state || status.textContent !== message) setState(view.state, message, 'Invitado · J2');
+}
+
+function lanModeChanged(active) {
+  keys.clear();
+  pressed.clear();
+  if (active) {
+    localSettings = { mode: playMode.value, practice: practice.checked, level: practiceLevel.value, stage: stageStart.value };
+    if (lan.isGuest()) localSettings.lifeSetting = startingLives.value;
+    playMode.value = 'coop';
+  } else if (localSettings) {
+    playMode.value = localSettings.mode;
+    practice.checked = localSettings.practice;
+    practiceLevel.value = localSettings.level;
+    stageStart.value = localSettings.stage;
+    if (localSettings.lifeSetting !== undefined) startingLives.value = localSettings.lifeSetting;
+    localSettings = null;
+  }
+  preparePractice();
+  drawBindings();
+  lanPresenceChanged();
+}
+
+function lanPresenceChanged() {
+  if (lan.isGuest()) {
+    if (!lan.connected()) setState('paused', 'Esperando la conexión con J1', 'Invitado · J2');
+  } else if (lan.isHost()) {
+    if (!lan.connected() && state === 'playing') {
+      keys.clear();
+      pressed.clear();
+      setState('paused', 'J2 se desconectó. Continúa cuando vuelva a la sala.', 'Continuar');
+    } else if (state === 'ready') {
+      if (lan.connected()) readyMessage();
+      else setState('ready', 'Sala de red · Comparte el enlace con J2 desde el menú', 'Esperando a J2');
+    }
+  }
+  button.disabled = lan.inRoom() && (lan.isGuest() || !lan.connected());
+}
+
+function roomTrack() {
+  return levels[levelIndex].id;
+}
+
+function roomIntro() {
+  const level = levels[levelIndex];
+  if (!level.boss) return;
+  const kind = level.stage ? 'root' : 'boss';
+  music.effect('bossIntro');
+  presentation.start('room', 1.6, { boss: true, name: bosses.designs[kind].name,
+    color: bosses.designs[kind].color }, () => {});
+}
+
+function storyScene(panel, done) {
+  music.setTrack('story');
+  const color = ['#ffcd74', '#8becdf', '#fff387'][panel];
+  presentation.start('story', panel === 2 ? 5.5 : 3.6, { panel, color }, done);
+}
+
+function finish(won) {
+  const challenge = `\n${combat.challengeStatus()}`;
+  const prizes = won ? combat.bonusSummary() : '';
+  if (practice.checked) {
+    const title = won ? 'Nivel completado' : 'Se acabaron las vidas';
+    setState(won ? 'won' : 'lost',
+      `Práctica · ${levels[levelIndex].name}\n${title} · ${score} puntos · Mejor combo ×${bestCombo}${prizes}${challenge}`,
+      'Repetir nivel');
+    return;
+  }
+  if (score > record) {
+    record = score;
+    writeLocal(recordKey(), record);
+  }
+  const title = won ? '¡Perrito rescatado!' : 'Se acabaron las vidas';
+  const medals = won ? `\n${roomMedalSummary()}` : '';
+  setState(won ? 'won' : 'lost',
+    `${title}\nPuntos: ${score} · Mejor combo: ${bestCombo}\nRécord local: ${record}${medals}${prizes}${challenge}`,
+    won ? 'Jugar de nuevo' : 'Reintentar');
+}
+
+function toggle() {
+  if (lan.awaitingChoice()) {
+    openGuide();
+    return;
+  }
+  if (lan.isGuest() || (lan.isHost() && !lan.connected())) return;
+  if (state === 'playing') {
+    setState('paused', 'Pausa', 'Continuar');
+  } else if (state === 'paused') {
+    setState('playing', '', 'Pausar');
+  } else {
+    reset();
+    setState('playing', '', 'Pausar');
+    if (!practice.checked && (levelIndex === 0 || levelIndex === greenhouseStart)) {
+      storyScene(levelIndex === greenhouseStart ? 1 : 0, () => music.setTrack(roomTrack()));
+    } else roomIntro();
+  }
+}
+
+const keyNames = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓',
+  Space: 'Espacio', ShiftLeft: 'Mayús izq.', ShiftRight: 'Mayús der.' };
+const actions = ['Izquierda', 'Derecha', 'Saltar', 'Disparar', 'Habilidad', 'Impulso', 'Sobrecarga', 'Bajar'];
+const bindings = document.querySelector('#bindings');
+const bindingStatus = document.querySelector('#binding-status');
+let rebind = null;
+
+function drawBindings() {
+  const visiblePlayers = lan.isGuest() ? [1] : isSolo() || lan.isHost() ? [0] : [0, 1];
+  const displayPlayer = index => index + 1;
+  document.querySelector('#pass-guide').hidden = isSolo();
+  document.querySelector('#rescue-guide').hidden = isSolo();
+  overdriveKeys.textContent = visiblePlayers.map(player =>
+    isSolo() ? keyLabel(controls[player][6]) : `J${displayPlayer(player)} · ${keyLabel(controls[player][6])}`).join(' / ');
+  const fireKeys = visiblePlayers.map(player => keyLabel(controls[player][3])).join('/');
+  document.querySelector('#launch-guide').textContent =
+    `Dispara hasta atrapar a un robot. Acércate, mira hacia donde quieras enviarlo y pulsa ${fireKeys} para lanzar.`;
+  bindings.replaceChildren(...visiblePlayers.map(player => {
+    const group = document.createElement('fieldset');
+    group.dataset.player = player;
+    const legend = document.createElement('legend');
+    legend.textContent = isSolo() ? 'Jugador único' : `Jugador ${displayPlayer(player)}`;
+    group.append(legend);
+    controls[player].forEach((code, action) => {
+      const name = keyLabel(code);
+      const technician = isSolo() ? Number(playMode.value === 'solo-2') + 1 : displayPlayer(player);
+      const label = action === 4 ? (technician === 2 ? 'Pulso magnético' : 'Tiro cargado') : actions[action];
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.setAttribute('aria-pressed', 'false');
+      option.textContent = `${label} · ${name}`;
+      option.addEventListener('click', () => {
+        if (state === 'playing') toggle();
+        bindings.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+        option.setAttribute('aria-pressed', 'true');
+        rebind = { player, action };
+        bindingStatus.textContent = `${label}. Pulsa una tecla o Esc para cancelar.`;
+      });
+      group.append(option);
+    });
+    return group;
+  }));
+}
+
+function keyLabel(code) {
+  return keyNames[code] ?? code.replace(/^(Key|Digit)/, '');
+}
+
+function changeBinding(code) {
+  const { player, action } = rebind;
+  if (code === 'Escape') {
+    bindings.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+    bindingStatus.textContent = 'Cambio cancelado.';
+  } else if (!validCode.test(code)) {
+    bindingStatus.textContent = 'Pulsa una letra, número, flecha, signo, Espacio, Mayús o Ctrl.';
+    return;
+  } else {
+    const otherAction = controls[player].indexOf(code);
+    const swap = otherAction !== -1 && otherAction !== action;
+    const previous = controls[player][action];
+    if (swap) controls[player][otherAction] = previous;
+    controls[player][action] = code;
+    writeLocal('bubble-bots-keys', controls);
+    drawBindings();
+    bindings.querySelector(`[data-player="${player}"]`).querySelectorAll('button')[action].focus();
+    bindingStatus.textContent = swap
+      ? `Tecla ${keyLabel(code)} guardada. ${actions[otherAction]} pasó a ${keyLabel(previous)}.`
+      : `Tecla ${keyLabel(code)} guardada.`;
+  }
+  rebind = null;
+}
+
+document.querySelector('#restore').addEventListener('click', () => {
+  rebind = null;
+  for (const group of bindings.children) {
+    const player = Number(group.dataset.player);
+    controls[player] = [...defaults[player]];
+  }
+  writeLocal('bubble-bots-keys', controls);
+  drawBindings();
+  bindingStatus.textContent = 'Teclas originales restauradas.';
+});
+const menuSections = [...guide.querySelectorAll('.menu-sections button')];
+for (const selected of menuSections) {
+  selected.addEventListener('click', () => {
+    rebind = null;
+    bindings.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+    bindingStatus.textContent = '';
+    for (const section of menuSections) {
+      section.setAttribute('aria-pressed', String(section === selected));
+      document.getElementById(section.getAttribute('aria-controls')).hidden = section !== selected;
+    }
+    document.querySelector('#guide-stats').textContent = `${score} puntos · Mejor combo ×${bestCombo} · ${passes} pases`;
+    document.querySelector('#guide-challenge').textContent = combat.challengeStatus();
+    if (selected.getAttribute('aria-controls') === 'menu-medals') renderMedals();
+  });
+}
+
+function openGuide() {
+  if (guide.open) return;
+  clearTouch();
+  if (state === 'playing') toggle();
+  keys.clear();
+  pressed.clear();
+  menuSections[0].click();
+  guide.showModal();
+}
+document.querySelector('#open-guide').addEventListener('click', openGuide);
+guide.addEventListener('close', () => {
+  rebind = null;
+  bindings.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+  bindingStatus.textContent = '';
+  keys.clear();
+  pressed.clear();
+  if (state === 'paused') toggle();
+});
+drawBindings();
+
+button.addEventListener('click', () => {
+  rebind = null;
+  button.blur();
+  if (state === 'playing') openGuide();
+  else toggle();
+});
+window.addEventListener('keydown', event => {
+  if (!rebind) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (!event.repeat) changeBinding(event.code);
+}, true);
+window.addEventListener('keydown', (event) => {
+  const code = event.code;
+  if (guide.open) return;
+  if ((event.ctrlKey && !code.startsWith('Control')) || event.metaKey || event.altKey) return;
+  if (code === 'Escape') {
+    event.preventDefault();
+    if (!event.repeat) openGuide();
+    return;
+  }
+  if (![...controls.flat(), 'Enter'].includes(code)) return;
+  if (code === 'Enter' && event.target instanceof HTMLButtonElement) return;
+  event.preventDefault();
+  if (!keys.has(code)) {
+    pressed.add(code);
+    if (code === 'Enter') {
+      if (state === 'playing') openGuide();
+      else toggle();
+    }
+  }
+  keys.add(code);
+});
+window.addEventListener('keyup', (event) => keys.delete(event.code));
+window.addEventListener('blur', () => {
+  keys.clear();
+  pressed.clear();
+  if (state === 'playing' && !lan.inRoom()) toggle();
+});
+
+const padSlots = [null, null];
+const padInputs = [{}, {}];
+const padsStatus = document.querySelector('#pads');
+function sampleInput(slot, padSlot = slot) {
+  const pad = padInputs[padSlot];
+  let held = 0, edges = 0;
+  for (const [i, action] of inputActions.entries()) {
+    const code = controls[slot][i];
+    const bit = inputBits[action];
+    if (keys.has(code) || pad[action]) held |= bit;
+    if (pressed.has(code) || pad[`${action}Pressed`]) edges |= bit;
+  }
+  if (slot === (lan.isGuest() ? 1 : 0)) {
+    for (const bit of touchPointers.values()) held |= bit;
+    edges |= touchEdges;
+  }
+  return { held, pressed: edges };
+}
+
+function pollPads() {
+  let pads;
+  try { pads = Array.from(navigator.getGamepads?.() ?? []).filter(pad => pad?.mapping === 'standard'); }
+  catch { pads = []; }
+  let startPressed = false;
+  for (let i = 0; i < padSlots.length; i++) {
+    if (!pads.some(pad => pad.index === padSlots[i])) padSlots[i] = null;
+  }
+  for (const pad of pads) {
+    const free = padSlots.indexOf(null);
+    if (free >= 0 && !padSlots.includes(pad.index)) padSlots[free] = pad.index;
+  }
+  const shownPads = lan.inRoom() ? padSlots.slice(0, 1) : padSlots;
+  const label = shownPads.map((slot, i) => `J${lan.isGuest() ? 2 : i + 1}: ${slot === null ? 'sin mando' : 'mando conectado'}`).join(' · ');
+  if (padsStatus.textContent !== label) padsStatus.textContent = label;
+  for (let i = 0; i < padSlots.length; i++) {
+    const pad = pads.find(item => item.index === padSlots[i]);
+    const down = index => Boolean(pad?.buttons[index]?.pressed);
+    const jump = down(0);
+    const start = down(9);
+    const fire = down(2) || down(7);
+    const ability = down(1);
+    const dash = down(4);
+    const overdrive = down(5);
+    const drop = down(13) || pad?.axes[1] > 0.55;
+    const previous = padInputs[i];
+    padInputs[i] = {
+      left: down(14) || pad?.axes[0] < -0.35, right: down(15) || pad?.axes[0] > 0.35,
+      jump, start, fire, ability, abilityPressed: ability && !previous.ability,
+      dash, overdrive, dashPressed: dash && !previous.dash,
+      overdrivePressed: overdrive && !previous.overdrive,
+      drop, dropPressed: drop && !previous.drop,
+      jumpPressed: jump && !previous.jump, firePressed: fire && !previous.fire,
+    };
+    startPressed ||= start && !previous.start;
+  }
+  if (startPressed && !rebind && document.hasFocus()) {
+    if (guide.open) guide.close();
+    else if (state === 'playing' || state === 'paused') openGuide();
+    else toggle();
+  }
+}
+
+function surface(platform, center) {
+  return platform.y - (platform.rise ?? 0) *
+    Math.max(0, Math.min(1, (center - platform.x) / platform.w));
+}
+
+function move(actor, dt) {
+  const previousY = actor.y;
+  const previousFeet = actor.y + actor.h;
+  const previousX = actor.x + actor.w / 2;
+  const support = actor.grounded && actor.vy >= 0 && !(actor.dropTimer > 0 &&
+    actor.platform === actor.dropThrough) ? actor.platform : null;
+  actor.x += (actor.vx + (support?.belt ?? 0)) * dt + (support?.shift ?? 0);
+  actor.y += support?.shiftY ?? 0;
+  actor.hitWall = clampWallSide(actor, previousX - actor.w / 2);
+  const center = actor.x + actor.w / 2;
+  const wasGrounded = actor.grounded && actor.vy >= 0;
+  actor.vy += 1300 * dt;
+  actor.y += actor.vy * dt;
+  actor.grounded = false;
+  actor.platform = null;
+  if (actor.vy < 0) {
+    ascent.clampRising(actor, previousY);
+    for (const wall of platforms) {
+      const bottom = wall.y + wall.h;
+      if (wall.solid && actor.x < wall.x + wall.w && actor.x + actor.w > wall.x &&
+        previousY >= bottom && actor.y < bottom) {
+        actor.y = bottom;
+        actor.vy = 0;
+      }
+    }
+    return;
+  }
+  for (const platform of platforms) {
+    if (actor.dropTimer > 0 && platform === actor.dropThrough) continue;
+    const top = surface(platform, center);
+    const previousTop = surface(platform, previousX + (platform.shift ?? 0)) - (platform.shiftY ?? 0);
+    const crossing = previousFeet <= previousTop + 0.01 && actor.y + actor.h >= top;
+    const followingSlope = wasGrounded && (platform.rise || platform === support) &&
+      Math.abs(previousFeet - previousTop) < 0.01;
+    if (actor.x < platform.x + platform.w && actor.x + actor.w > platform.x &&
+        (crossing || followingSlope) &&
+        (!actor.platform || top < surface(actor.platform, center))) {
+      actor.platform = platform;
+    }
+  }
+  if (actor.platform) {
+    actor.y = surface(actor.platform, center) - actor.h;
+    actor.vy = 0;
+    actor.grounded = true;
+  }
+}
+
+function clampWallSide(actor, previousX) {
+  const advance = actor.x - previousX;
+  if (!advance) return false;
+  const proposed = actor.x;
+  for (const wall of platforms) {
+    if (!wall.solid || actor.y >= wall.y + wall.h || actor.y + actor.h <= wall.y) continue;
+    if (advance > 0 && previousX + actor.w <= wall.x && actor.x + actor.w > wall.x) {
+      actor.x = wall.x - actor.w;
+    } else if (advance < 0 && previousX >= wall.x + wall.w && actor.x < wall.x + wall.w) {
+      actor.x = wall.x + wall.w;
+    }
+  }
+  return actor.x !== proposed;
+}
+
+function overlaps(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x &&
+    a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function launchShot(player, heavy = false) {
+  const size = heavy ? 22 : 12;
+  shots.push({
+    ...body(player.x + (player.w - size) / 2, player.y + 17 + size / 2, size, size),
+    vx: player.face * (heavy ? 385 : 480), timer: heavy ? 1.12 : 0.76,
+    color: player.overdrive > 0 ? '#ffdf79' : playerColors[player.i], heavy, owner: player.i,
+  });
+  player.firing = heavy ? 0.22 : 0.13;
+  music.effect(heavy ? 'launch' : player.i === 0 ? 'shotOne' : 'shotTwo');
+}
+
+function takePass(robot, player, airborne) {
+  const teammate = robot.owner !== player.i;
+  robot.owner = player.i;
+  robot.direction = player.face;
+  robot.timer = 1.75;
+  robot.passDelay = 0.24;
+  robot.passed ||= teammate;
+  if (airborne) robot.vy = -240;
+  if (teammate) passes += 1;
+  const label = airborne ? '¡Desvío aéreo!' : '¡Pase!';
+  feedback = { text: robot.passed ? `${label} · Puntos ×2` : label,
+    color: playerColors[player.i], until: clock + 1.2 };
+  burst(robot, playerColors[player.i], 12);
+  music.effect(airborne ? 'redirect' : 'launch', 3);
+}
+
+function activateAbility(player) {
+  if (player.ability > 0) return;
+  if (player.i === 0) {
+    player.charge = 0.28;
+    player.ability = 1.85;
+    music.effect('charge');
+    return;
+  }
+  const target = robots.filter(robot => robot.mode === 'rolling' && robot.passDelay <= 0)
+    .map(robot => {
+      const dx = robot.x + robot.w / 2 - player.x - player.w / 2;
+      const dy = robot.y + robot.h / 2 - player.y - player.h / 2;
+      return { robot, gap: Math.hypot(dx, dy), dx };
+    })
+    .filter(({ gap, dx }) => gap < 170 && Math.abs(dx) < 140)
+    .sort((a, b) => a.gap - b.gap)[0];
+  if (target) {
+    player.ability = 1.15;
+    takePass(target.robot, player, true);
+  } else {
+    combat.pulse(player);
+  }
+}
+
+function updatePlayer(player, dt) {
+  const input = lan.isHost() && player.i === 1 ? lan.takeInput() : sampleInput(inputSlot(player.i));
+  const wantsOverdrive = input.pressed & inputBits.overdrive;
+  const wantsJump = input.pressed & inputBits.jump;
+  player.vx = (Number(Boolean(input.held & inputBits.right)) - Number(Boolean(input.held & inputBits.left))) * 272;
+  if (player.vx && !player.dash) player.face = Math.sign(player.vx);
+  player.dash = Math.max(0, player.dash - dt);
+  player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+  player.overdrive = Math.max(0, player.overdrive - dt);
+  player.overdriveFlash = Math.max(0, player.overdriveFlash - dt);
+  player.pulse = Math.max(0, player.pulse - dt);
+  player.dropTimer = Math.max(0, player.dropTimer - dt);
+  player.jumpBuffer = wantsJump ? 0.18 : Math.max(0, player.jumpBuffer - dt);
+  if (wantsOverdrive) combat.overload(player);
+  if (input.pressed & inputBits.dash) combat.startDash(player);
+  if (player.dash > 0) {
+    player.vx = player.face * 640;
+    player.vy = player.grounded ? 0 : -1300 * dt;
+  } else if (player.grounded && !player.platform?.solid && player.platform?.gate === undefined &&
+    player.platform?.y < combat.ground &&
+    (input.pressed & inputBits.drop)) {
+    player.dropThrough = player.platform;
+    player.dropTimer = 0.28;
+  }
+  if (player.grounded && !player.dropTimer && wantsJump) {
+    player.vy = terrain.jumpSpeed(player);
+    player.jumpBuffer = 0;
+    music.effect('jump');
+  }
+  const falling = !player.grounded && player.vy > 60;
+  const previousFeet = player.y + player.h;
+  move(player, dt);
+  combat.bounce(player, previousFeet);
+  player.landing = Math.max(0, player.landing - dt);
+  if (falling && player.grounded) {
+    player.landing = 0.1;
+    burst(player, factoryPalette.trim, 4);
+  }
+  player.x = Math.max(0, Math.min(width - player.w, player.x));
+  player.shield -= dt;
+  player.cooldown -= dt;
+  player.firing -= dt;
+  player.ability -= dt;
+  if (player.charge > 0) {
+    player.charge -= dt;
+    if (player.charge <= 0) {
+      launchShot(player, true);
+      player.cooldown = Math.max(player.cooldown, 0.16);
+    }
+  }
+  if (input.pressed & inputBits.ability) activateAbility(player);
+  if ((input.pressed & inputBits.fire) && combat.launchNearby(player)) {
+    player.cooldown = 0.24;
+    player.firing = 0.13;
+    return;
+  }
+  if ((input.held | input.pressed) & inputBits.fire) {
+    const nearby = robots.find(robot => robot.mode === 'rolling' && robot.owner !== player.i &&
+      robot.passDelay <= 0 && Math.abs(robot.x + robot.w / 2 - player.x - player.w / 2) < 54 &&
+      Math.abs(robot.y + robot.h / 2 - player.y - player.h / 2) < 32);
+    if (nearby) {
+      player.cooldown = 0.24;
+      player.firing = 0.13;
+      takePass(nearby, player, false);
+      return;
+    }
+    if (player.cooldown > 0) return;
+    player.cooldown = player.overdrive > 0 ? 0.16 : 0.24;
+    player.firing = 0.13;
+    launchShot(player, player.overdrive > 0);
+  }
+}
+
+function updateRobot(robot, dt) {
+  if (isBossKind(robot.kind)) {
+    bosses.update(robot, dt);
+    return;
+  }
+  if (robot.arrivesAt !== undefined) {
+    robot.y = Math.min(robot.arrivesAt - robot.h, robot.y + 246 * dt);
+    if (robot.y + robot.h >= robot.arrivesAt) {
+      delete robot.arrivesAt;
+      robot.grounded = true;
+      burst(robot, '#ffda88', 9);
+    }
+    return;
+  }
+  if (robot.mode === 'walking') {
+    combat.walk(robot, dt);
+    return;
+  }
+  robot.timer -= dt;
+  if (robot.mode === 'rolling') {
+    robot.passDelay -= dt;
+    if (robot.timer > 0 && Math.floor(clock * 45) !== robot.trailTick) {
+      robot.trailTick = Math.floor(clock * 45);
+      particles.push({ x: robot.x + robot.w / 2, y: robot.y + robot.h / 2,
+        vx: -robot.direction * 55, vy: -20, life: 0.22, color: playerColors[robot.owner], radius: 7, trail: true });
+    }
+  }
+  if (robot.mode === 'trapped' && robot.timer <= 0) {
+    robot.mode = 'walking';
+    return;
+  }
+  if (robot.mode === 'rolling' && robot.timer <= 0) {
+    popRobot(robot);
+    return;
+  }
+  robot.vx = (robot.mode === 'trapped' ? 0 : robot.heavy ? 500 : 440) * robot.direction;
+  move(robot, dt);
+  if (robot.hitWall && robot.mode === 'rolling') {
+    if (!combat.reflect(robot)) popRobot(robot);
+    return;
+  }
+  combat.curveOnBelt(robot);
+  greenhouse.applyCurrent(robot);
+  if (robot.x < 0 || robot.x + robot.w > width) {
+    robot.x = Math.max(0, Math.min(width - robot.w, robot.x));
+    if (robot.mode === 'rolling') {
+      if (combat.reflect(robot)) return;
+      popRobot(robot);
+    }
+    robot.direction = robot.x === 0 ? 1 : -1;
+  }
+}
+
+function burst(actor, color, count, flare = false) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = (45 + Math.random() * 150) * (flare ? 1.5 : 1);
+    particles.push({ x: actor.x + actor.w / 2, y: actor.y + actor.h / 2,
+      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      life: (flare ? 0.38 : 0.22) + Math.random() * 0.18,
+      radius: flare ? 5 + Math.random() * 5 : 3, color: flare && i % 3 === 0 ? '#fff4ba' : color, flare });
+  }
+}
+
+function popRobot(robot) {
+  robot.mode = 'gone';
+  combat.dropReward(robot);
+  awardPoints(robot.owner, 50);
+  combat.scorePopup(robot, 50, robot.owner, 0, robot.passed);
+  burst(robot, playerColors[robot.owner], 10, true);
+  music.effect('bubblePop');
+}
+
+function awardPoints(owner, amount) {
+  score += amount;
+  players[owner].points += amount;
+}
+
+function impact(roller, target) {
+  roller.combo = combat.addHit(roller, target);
+  bestCombo = Math.max(bestCombo, roller.combo);
+  const points = 100 * roller.combo * (roller.passed ? 2 : 1);
+  awardPoints(roller.owner, points);
+  combat.scorePopup(target, points, roller.owner, roller.combo, roller.passed);
+  const bossHit = isBossKind(target.kind);
+  burst(target, roller.passed ? '#ffcc67' : playerColors[roller.owner], bossHit ? 24 : 17, true);
+  if (roller.combo >= 2 || bossHit) shake = bossHit ? 0.28 : 0.18;
+  if (roller.combo >= 2) {
+    const multiplier = roller.passed ? ' · Puntos ×2' : '';
+    feedback = {
+      text: `Cadena ×${roller.combo}${multiplier}`,
+      color: playerColors[roller.owner], until: clock + 1.2,
+    };
+  }
+  music.effect('chainHit', roller.combo);
+  combat.checkChallenge(roller, target);
+}
+
+function startRoll(robot, player, direction, chain, passed = false) {
+  robot.direction = direction;
+  robot.mode = 'rolling';
+  robot.timer = robot.heavy ? 2.05 : 1.8;
+  robot.combo = 0;
+  robot.owner = player.i;
+  robot.passDelay = 0.16;
+  robot.passed = passed;
+  robot.chain = chain ?? { hits: 0, until: 0 };
+  robot.rebounds = chain ? 0 : 1;
+}
+
+function update(dt) {
+  elapsed += dt;
+  terrain.step(dt);
+  const swing = Math.sin(elapsed * 1.15);
+  for (const platform of platforms) {
+    if (!platform.travel && !platform.travelY) continue;
+    const nextX = platform.homeX + swing * (platform.travel ?? 0);
+    const nextY = platform.homeY + swing * (platform.travelY ?? 0);
+    platform.shift = nextX - platform.x;
+    platform.shiftY = nextY - platform.y;
+    platform.x = nextX;
+    platform.y = nextY;
+  }
+  shake = Math.max(0, shake - dt);
+  for (const particle of particles) {
+    particle.x += particle.vx * dt;
+    particle.y += particle.vy * dt;
+    particle.life -= dt;
+  }
+  particles = particles.filter(particle => particle.life > 0);
+  const activePlayers = players.filter((player) => player.lives > 0);
+  for (const player of activePlayers) updatePlayer(player, dt);
+  ascent.updateCamera(dt);
+  if (combat.bonusActive()) {
+    shots.length = 0;
+    if (combat.stepBonus(dt)) completeLevel();
+    return;
+  }
+  for (const robot of robots) updateRobot(robot, dt);
+  combat.step(dt);
+  for (const shot of shots) {
+    const previousX = shot.x;
+    shot.x += shot.vx * dt;
+    shot.timer -= dt;
+    if (clampWallSide(shot, previousX)) {
+      shot.timer = 0;
+      burst(shot, shot.color, 4);
+      continue;
+    }
+    if (shot.timer > 0 && (terrain.intercept(shot) || combat.intercept(shot))) {
+      shot.timer = 0;
+      continue;
+    }
+    const hit = robots.find(robot => robot.mode === 'walking' && robot.arrivesAt === undefined && overlaps(shot, robot));
+    if (hit && shot.timer > 0) {
+      shot.timer = 0;
+      combat.hitByShot(hit, shot);
+    }
+  }
+  shots = shots.filter((shot) => shot.timer > 0 && shot.x < width && shot.x + shot.w > 0);
+  for (const robot of robots) {
+    if (robot.mode !== 'rolling') continue;
+    for (const other of robots) {
+      if (other === robot || other.arrivesAt !== undefined ||
+          (other.mode !== 'walking' && other.mode !== 'trapped')) continue;
+      if (isBossKind(other.kind)) {
+        const contact = bosses.collision(other, robot);
+        if (!contact) continue;
+        if (contact === 'core') {
+          other.hp -= 1;
+          impact(robot, { ...bosses.core(other), kind: other.kind, hp: other.hp, maxHp: other.maxHp });
+          if (other.hp) bosses.damage(other);
+          else bosses.defeat(other);
+        } else {
+          burst(robot, '#ffdb9a', 7);
+          music.effect('hit');
+        }
+        popRobot(robot);
+        break;
+      }
+      if (!overlaps(robot, other)) continue;
+      if (other.mode === 'walking' && combat.guardian(other.kind) && !combat.hitGuardian(other, robot)) {
+        popRobot(robot);
+        break;
+      }
+      impact(robot, other);
+      if (other.mode === 'trapped') {
+        startRoll(other, players[robot.owner], robot.direction, robot.chain, robot.passed);
+        other.vy = -175;
+      } else {
+        other.mode = 'gone';
+        combat.dropReward(other);
+      }
+    }
+  }
+  robots = robots.filter((robot) => robot.mode !== 'gone');
+  for (const player of activePlayers) {
+    if (player.shield > 0 || player.dash > 0) continue;
+    if (terrain.hitPlayer(player) || combat.hitPlayer(player) ||
+      robots.some(robot => robot.mode === 'walking' && robot.arrivesAt === undefined &&
+        !isBossKind(robot.kind) && overlaps(player, robot))) {
+      player.lives -= 1;
+      player.shield = 1.5;
+      player.vy = -300;
+      player.charge = 0;
+      music.effect('damage');
+      if (player.lives === 0) combat.startRescue(player);
+    }
+  }
+  if (players.every(player => player.lives === 0)) {
+    finish(false);
+  } else if (!robots.length && ascent.advance()) {
+    if (!combat.beginBonus()) completeLevel();
+  }
+}
+
+function completeLevel() {
+  if (levelIndex === greenhouseStart - 1) unlockGreenhouse();
+  saveMedals();
+  if (practice.checked) {
+    finish(true);
+    return;
+  }
+  const nextIndex = levelIndex + 1;
+  const nextRoom = () => {
+    loadLevel(nextIndex, players.map(player => Math.min(lifeLimit, player.lives + 1)),
+      players.map(player => player.energy), players.map(player => player.points));
+    roomIntro();
+  };
+  if (nextIndex === levels.length) {
+    storyScene(2, () => finish(true));
+  } else if (nextIndex === greenhouseStart) {
+    storyScene(1, nextRoom);
+  } else {
+    music.setTrack('silence');
+    music.effect('roomClear');
+    presentation.start('room', 1.05, { name: levels[nextIndex].name, color: '#85f4ed' }, nextRoom);
+  }
+}
+
+stageStart.options[1].value = greenhouseStart;
+practiceLevel.replaceChildren(new Option('Primero de la etapa', ''), ...stages.map(stage => {
+  const group = document.createElement('optgroup');
+  group.label = stage.name;
+  for (let i = stage.start; i < stage.end; i++) {
+    const level = levels[i];
+    const type = level.boss ? 'Boss Stage · ' : level.ascent ? 'Ascenso · ' : '';
+    group.append(new Option(type + level.name, i));
+  }
+  return group;
+}));
+refreshStageLock();
+preparePractice();
+lan.init();
+
+let lastTime = 0;
+let lastDraw = -Infinity;
+function frame(time) {
+  const dt = Math.min((time - lastTime) / 1000, 1 / 30);
+  lastTime = time;
+  pollPads();
+  if (state === 'playing' && !lan.isGuest()) {
+    clock += dt;
+    if (presentation.active()) presentation.step(dt);
+    else update(dt);
+  }
+  lan.tick(time);
+  music.tick();
+  touchEdges = 0;
+  pressed.clear();
+  if (state === 'playing' || time - lastDraw >= 100) {
+    draw();
+    lastDraw = time;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
