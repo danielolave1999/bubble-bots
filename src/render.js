@@ -201,8 +201,29 @@ function titleWord(word, top, unit, colors) {
   }
 }
 
+// Adorno de portada. Nunca se añade a shots ni consume tiempo de simulación.
+function drawRescueBubbles(t) {
+  for (const side of [-1, 1]) {
+    const age = (t + (side < 0 ? 0 : 2.4)) % 4.8;
+    const u = Math.min(1, age / 1.45);
+    const x = Math.round(640 + side * (257 - u * 163));
+    const y = Math.round(334 + u * 49 - Math.sin(u * Math.PI) * 22);
+    if (u < 1) {
+      bubble(x, y, 6 + u * 13, playerColors[side < 0 ? 0 : 1]);
+    } else if (age < 1.8) {
+      const r = 12 + (age - 1.45) * 40;
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        rect(i % 2 ? '#fff2d2' : '#ffda80', Math.round(x + Math.cos(a) * r) - 2,
+          Math.round(y + Math.sin(a) * r) - 2, 4, 4);
+      }
+    }
+  }
+}
+
 function drawTitle(room) {
-  const t = reduceMotion.matches ? 0 : performance.now() / 1000;
+  const animated = !reduceMotion.matches && !lightGraphics.checked;
+  const t = animated ? performance.now() / 1000 : 0;
   const glow = ctx.createRadialGradient(640, 310, 90, 640, 320, 710);
   glow.addColorStop(0, '#121035ba');
   glow.addColorStop(0.65, '#15133736');
@@ -210,11 +231,14 @@ function drawTitle(room) {
   rect(glow, 0, 0, width, height);
   scenery.drawPlatforms(room, 0, [{ x: 0, y: 494, w: 354 }, { x: 926, y: 494, w: 354 }]);
   for (let i = 0; i < 2; i++) {
+    const beat = (t + (i ? 2.4 : 0)) % 4.8;
+    const celebrating = animated && beat > 1.54 && beat < 2.28;
     ctx.save();
     ctx.translate(i ? 1050 : 230, 494);
     ctx.scale(i ? -5 : 5, 5);
     ctx.imageSmoothingEnabled = false;
-    botsArt.technician(ctx, { i, h: 0, grounded: true, firing: 1 }, 0, true);
+    botsArt.technician(ctx, { i, h: 0, grounded: true, celebrating,
+      firing: !animated || beat < 1.54 || beat > 4.38 }, 0, true);
     ctx.restore();
   }
   for (const [x, y, r, i] of [[90,110,48,0],[264,93,19,1],[386,243,35,0],
@@ -240,12 +264,17 @@ function drawTitle(room) {
   titleWord('BUBBLE', 29, 16, ['#fffbe3','#ffe6a5','#ffbc62','#ff924d','#ac495c']);
   titleWord('BOTS', 173, 17, ['#e7ffff','#acffea','#58eccc','#35bddd','#33518e']);
   presentation.drawManchita(width / 2, 383, 65);
+  if (animated) drawRescueBubbles(t);
   ctx.save();
   ctx.textAlign = 'center';
-  ctx.font = '900 25px system-ui';
+  ctx.font = '700 30px "Pixelify Sans", monospace';
   ctx.lineWidth = 7;
   ctx.strokeStyle = '#10112a';
   for (const [i, x] of [230, 1050].entries()) {
+    rect('#0d102a', x - 88, 516, 176, 46);
+    rect('#262540', x - 84, 520, 168, 38);
+    rect(playerColors[i], x - 84, 520, 168, 3);
+    for (const dx of [-74, 70]) rect(playerColors[i], x + dx, 538, 5, 5);
     ctx.fillStyle = playerColors[i];
     ctx.strokeText(playerNames[i], x, 549);
     ctx.fillText(playerNames[i], x, 549);
@@ -254,6 +283,10 @@ function drawTitle(room) {
 }
 
 function draw() {
+  if (replaying) {
+    presentation.draw();
+    return;
+  }
   const room = levels[levelIndex];
   const viewTop = ascent.top();
   if (state === 'ready') {
@@ -268,6 +301,7 @@ function draw() {
   if (shake && !reduceMotion.matches) {
     ctx.translate(Math.sin(clock * 160) * shake * 22, Math.cos(clock * 190) * shake * 16);
   }
+  presentation.drawTrail(room, viewTop);
   scenery.drawPlatforms(room, viewTop);
   ascent.drawGates(viewTop);
   if (shadowFrame) ctx.drawImage(shadowFrame, 0, viewTop);
@@ -354,6 +388,10 @@ function drawPilotBadge(player) {
   ctx.restore();
 }
 
+function arcadeFont(size) {
+  return `700 ${size}px "Pixelify Sans", monospace`;
+}
+
 function drawHud() {
   const room = levels[levelIndex];
   const accent = scenery.accent(room);
@@ -369,13 +407,13 @@ function drawHud() {
     if (!joinsRound(player.i)) continue;
     drawPilotBadge(player);
     ctx.textAlign = player.i ? 'right' : 'left';
-    ctx.font = 'bold 15px system-ui';
+    ctx.font = arcadeFont(18);
     ctx.fillStyle = playerColors[player.i];
     const lives = player.lives === Infinity ? 'Vidas ∞' : player.lives === 1 ? '1 vida' : `${player.lives} vidas`;
     const name = isSolo() ? playerNames[player.i] : `J${player.i + 1} ${playerNames[player.i]}`;
     const x = player.i ? width - 72 : 72;
     ctx.fillText(`${name} · ${lives}`, x, 21);
-    ctx.font = '900 30px ui-monospace, monospace';
+    ctx.font = arcadeFont(31);
     ctx.lineWidth = 5;
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#101323';
@@ -386,7 +424,11 @@ function drawHud() {
   }
   ctx.textAlign = 'center';
   ctx.fillStyle = accent;
-  ctx.font = '900 19px system-ui';
+  if (carom.active()) {
+    carom.drawHud();
+    return;
+  }
+  ctx.font = arcadeFont(22);
   const stage = stageOf(levelIndex);
   const boss = robots.find(actor => isBossKind(actor.kind));
   const heading = `${stage.name} · ${levelIndex - stage.start + 1}/${stage.end - stage.start} · ${room.name}`;
@@ -399,18 +441,20 @@ function drawHud() {
   }
   if (boss) {
     const { color, name } = bosses.designs[boss.kind];
-    ctx.font = '900 19px "Courier New", monospace';
+    ctx.font = arcadeFont(20);
     ctx.textAlign = 'right';
     ctx.fillStyle = color;
     ctx.fillText(boss.hp ? name.toUpperCase() : '¡JEFE DERROTADO!', width / 2 - 60, 47);
     const barX = width / 2 - 49;
     rect('#161225', barX - 4, 32, 244, 18);
+    rect(color, barX - 7, 32, 3, 18);
+    rect(color, barX + 239, 32, 3, 18);
     for (let i = 0; i < boss.maxHp; i++) {
       rect(i < boss.hp ? color : '#594467', barX + i * 40, 36, 35, 10);
       if (i < boss.hp) rect('#fff0e6', barX + i * 40, 36, 35, 2);
     }
   } else {
-    ctx.font = '600 15px system-ui';
+    ctx.font = '600 16px system-ui';
     ctx.fillStyle = '#e0e6fc';
     const objective = combat.comboLabel();
     const opponents = levelIndex >= greenhouseStart ? 'criaturas' : 'robots';
@@ -420,12 +464,15 @@ function drawHud() {
   }
   combat.drawHud();
   if (feedback && feedback.until > clock) {
-    ctx.font = 'bold 16px system-ui';
+    ctx.font = arcadeFont(19);
     ctx.textAlign = 'center';
-    const boxWidth = ctx.measureText(feedback.text).width + 22;
-    rect('#12172a', (width - boxWidth) / 2, 57, boxWidth, 25);
+    const boxWidth = Math.min(760, Math.ceil(ctx.measureText(feedback.text).width) + 30);
+    const left = Math.floor((width - boxWidth) / 2);
+    rect('#12172a', left, 55, boxWidth, 28);
+    rect(feedback.color, left, 57, 4, 24);
+    rect(feedback.color, left + boxWidth - 4, 57, 4, 24);
     ctx.fillStyle = feedback.color;
-    ctx.fillText(feedback.text, width / 2, 75);
+    ctx.fillText(feedback.text, width / 2, 75, boxWidth - 20);
   }
 }
 

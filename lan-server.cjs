@@ -16,6 +16,7 @@ const grace = 25_000;
 const maxFrame = 256 * 1024;
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.ttf': 'font/ttf',
   '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg',
 };
 

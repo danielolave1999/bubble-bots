@@ -20,12 +20,33 @@ Bubble Bots se puede jugar en solitario o entre dos personas en el mismo equipo.
 
 Los técnicos llevan las gafas, el pelo y la ropa de las viñetas. Tienen poses de espera, carrera, salto, disparo y celebración. Las plataformas usan texturas pixeladas, con metal y cobre para la Fábrica y piedra con musgo para el Invernadero. Three.js dibuja las sombras y las burbujas. El acabado del escenario funciona también en el modo de dibujo 2D.
 
+## Jugadas de maestro
+
+En **Menú → Partida → Nivel inicial** baja hasta **Jugadas de maestro · Práctica** y elige **01 · La carambola perfecta**. La práctica se activa automáticamente. Cierra el menú y pulsa **Empezar jugada**.
+
+Acércate a la burbuja, mira a la derecha y pulsa Disparar una vez. Busca dos impactos con la misma burbuja. En cooperativo, Daniela puede recibirla mirando a la derecha y pulsando Disparar justo cuando le llegue. Dos impactos valen 300 puntos, o 600 con pase antes del primero.
+
+Las esquinas de tu color marcan la burbuja que vas a lanzar. La flecha indica hacia dónde saldrá. Al acercarte aparece la tecla asignada o el botón del mando o de la pantalla táctil.
+
+- **02 · De vuelta**. Mira a la izquierda y lanza contra la pared. Los dos golpes deben ocurrir después del rebote.
+- **03 · Dos pisos**. Salta de plataforma en plataforma para recoger el imán azul. Baja al suelo y lanza a la derecha. La cinta impulsa la burbuja hacia el segundo robot.
+
+Pulsa **Repetir jugada** para intentarlo de nuevo. Para volver a campaña desactiva **Modo práctica** en Partida. Si todavía estás jugando, pausa y confirma **Abandonar partida** primero. En red el anfitrión elige y reinicia. Estos ejercicios no modifican vidas de campaña, medallas, desbloqueos ni récords.
+
+En **Línea de montaje** también puedes intentar **Doble relevo**. Prepara tres capturas y lanza una para que su cadena active las otras dos. Puedes consultar el resultado en el menú durante la sala. Es opcional y conserva el reto y la puntuación habituales.
+
+## Historia y álbum
+
+En las viñetas y presentaciones de jefe, pulsa **Omitir**, **Enter** o **Select / Vista** en un mando estándar. En LAN solo el anfitrión avanza la historia. El reloj de juego queda detenido durante la presentación. **Esc** sigue abriendo la pausa.
+
+Desde la portada local, abre **Menú → Manual → Álbum de Manchita y créditos**. Puedes volver a ver los tres capítulos en silencio, incluido el desenlace. Pulsa **Volver** para regresar al álbum. La reproducción conserva la partida y las medallas.
+
 ## Cooperativo por red local
 
 Un PC puede alojar y el segundo jugador puede entrar desde un celular conectado a la misma red Wi‑Fi. Abre el enlace de invitación en el navegador del teléfono y pulsa **Unirse**. Los controles táctiles aparecen debajo del tablero. En horizontal hay más espacio para jugar.
 
 1. Conecta ambos PC a la misma red. En el PC anfitrión, abre **Jugar en red.cmd** y deja la ventana del servidor abierta. El servidor usa Node.js en ese PC.
-2. En el navegador del anfitrión, abre **Menú → Partida → Red local**, pulsa **Crear sala** y comparte el enlace de invitación que aparece debajo.
+2. En el navegador del anfitrión, abre **Menú → Red**, pulsa **Crear sala** y comparte el enlace de invitación que aparece debajo.
 3. En el segundo PC, abre el enlace y pulsa **Unirse**. Cuando aparezca **J2 conectado**, el anfitrión puede cerrar el menú y pulsar **Empezar**. También puede elegir un nivel desde **Modo práctica**.
 
 Cada jugador ve el tablero completo y puede cambiar sus teclas en **Menú → Controles**. En red, el invitado edita las teclas de J2 y puede usar las mismas que el anfitrión. Si se pierde la conexión de J2, la partida se pausa. Una vez que J2 vuelve, el anfitrión puede pulsar **Continuar**. Desde el servidor, **Jugar en este PC** abre el modo de teclado compartido o solitario.

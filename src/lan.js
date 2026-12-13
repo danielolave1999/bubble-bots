@@ -28,6 +28,7 @@ const lan = (() => {
 
   function updateControls(text) {
     message.textContent = text;
+    message.closest('.lan-panel').dataset.link = connected() ? 'connected' : session || operation ? 'waiting' : 'offline';
     panel.hidden = !served;
     create.disabled = Boolean(session || operation);
     joinForm.hidden = Boolean(session);
@@ -241,14 +242,14 @@ const lan = (() => {
       tick(performance.now());
     });
     create.addEventListener('click', () => {
-      if (confirmEndRound()) void connect('create');
+      confirmEndRound(() => connect('create'), 'Abandonar y crear');
     });
     joinForm.addEventListener('submit', event => {
       event.preventDefault();
-      if (confirmEndRound()) void connect('join');
+      confirmEndRound(() => connect('join'), 'Abandonar y unirme');
     });
     leave.addEventListener('click', () => {
-      if (confirmEndRound()) leaveRoom('Saliste de la partida en red.', true);
+      confirmEndRound(() => leaveRoom('Saliste de la partida en red.', true), 'Salir de la sala');
     });
     local.addEventListener('click', () => {
       localSelected = true;

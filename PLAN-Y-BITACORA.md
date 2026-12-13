@@ -1,14 +1,18 @@
 # Bubble Bots · Plan de parches y bitácora
 
-**Último hito** · V02 — Daniel y Daniela al rescate de Manchita  
-**Siguiente** · Validación jugable de P09, P11 y P15–P21 con dispositivos físicos  
-**En curso** · Ninguno
+**Último hito** · A10 — Revisión local de arte e historia
+
+**Siguiente** · Aprobar el [plan de refinamiento arcade](docs/REFINAMIENTO.md) antes de P28. Se mantienen las [pruebas físicas y de experiencia](docs/arte/REVISION.md) y la condición de aprendizaje de P27.
+
+**Jugabilidad** · P26 completado. P27 sigue pendiente de la prueba de aprendizaje de fase 6.
+
+**Respaldo anterior a P22** · [GitHub · 84ef913](https://github.com/danielolave1999/bubble-bots/commit/84ef9135acc95652c9a003a7608433fc2073d411). V01 y V02, 44 archivos comprobados.
 
 **Respaldo anterior a V01** · [GitHub · c1c7ac4](https://github.com/danielolave1999/bubble-bots/commit/c1c7ac4f0dc83ff3fd0f39cf08926daccfafda5e). Se verificaron los 43 archivos antes de modificar el diseño.
 
 ## Cómo avanzar
 
-1. Tomar el primer parche pendiente. Anotar qué se quiere corregir y reproducir el comportamiento actual. Si el problema no se reproduce, registrar las condiciones y revisar el diagnóstico.
+1. Revisar el código y reproducir el caso. Para la secuencia autorizada desde P23, avanzar parche a parche tras probar y registrar cada uno. Respetar las condiciones de cada fase. Publicar en GitHub solo con autorización.
 2. Guardar una copia recuperable de los archivos afectados antes de editarlos. Conservar los datos del jugador y usar un perfil de prueba para ensayar cambios de guardado.
 3. Aplicar un cambio acotado. Mantener el motor, el arte, los controles y las modalidades existentes. Los ajustes de diseño son experimentos hasta compararlos jugando.
 4. Ejecutar la prueba de la fila y la comprobación básica de abajo. Si falta una prueba necesaria, marcar «Por validar» y decir cuál. Si hay una regresión, corregirla o revertir el cambio antes de avanzar.
@@ -64,6 +68,83 @@
 
 Las propuestas de nuevos mundos y habilidades quedan para después de P21. Si aparece un fallo que bloquea la partida, intercalar una corrección con sufijo, por ejemplo P05a, sin renumerar el resto.
 
+## 6 · Aprendizaje y dominio
+
+| Parche | Estado | Cambio previsto | Cómo comprobarlo |
+|---|---|---|---|
+| P22 · D01 | Por validar | Un ejercicio de práctica repetible con una burbuja y dos objetivos. | Pruebas de lógica superadas. Observar si jugadores nuevos logran dos impactos sin ayuda, entienden el fallo, repiten voluntariamente y coordinan un pase en dos equipos. |
+| P23 | Verificado | D15 · Marcar la captura que se lanzará sin modificar la selección actual. | Tres capturas cercanas en solitario, cooperativo y LAN local. El invitado lanzó la burbuja seleccionada para J2. |
+| P24 | Por validar | D13 · Adaptar la indicación de lanzamiento al dispositivo. | Teclas reasignadas, mando y táctil por jugador. |
+| P25 | Verificado | D01 · Añadir ejercicios de rebote y altura. | Éxito y fallo en ambos ejercicios, repetición, salida y guardado intacto. |
+| P26 | Verificado | D04 · Primera jugada avanzada opcional. | Comprobar que la condición exige dos capturas activadas y conserva el reto original. |
+
+### Prueba de aprendizaje antes de P27
+
+En **Menú → Partida → Nivel inicial → Jugadas de maestro**, elegir una técnica que el jugador no usara a propósito. Dejar que pruebe con las instrucciones en pantalla. Tras conseguirla, pulsar **Repetir jugada** y comprobar si puede explicar y repetir la maniobra sin ayuda externa.
+
+| Técnica | Jugador y dispositivo | Qué entendió tras fallar | ¿La repitió a propósito? |
+|---|---|---|---|
+| Carambola o pase | Pendiente | — | — |
+| Rebote de pared | Pendiente | — | — |
+| Salto magnético | Pendiente | — | — |
+
+La fase 7 comienza cuando haya evidencia de aprendizaje en al menos una técnica. Si la indicación confunde, corregir primero ese ejercicio. Quedan además las pruebas de mando, pantalla táctil y dos equipos físicos.
+
+## 7 · Propiedades de leas burbujas
+
+| Parche | Estado | Cambio previsto | Cómo comprobarlo |
+|---|---|---|---|
+| P27 | Pendiente | Probar en una sala aislada si una captura de saltador permite elevar la cadena. | Comparar con una captura normal, repetir el salto y comprobar que la campaña sigue intacta. |
+
+## Arte e historia · línea independiente de jugabilidad
+
+Consultar [dirección artística](ART_DIRECTION.md), [guion visual](STORYBOARD.md) y [comparativas](docs/arte/REVISION.md). Cada fila se prueba y registra por separado. «Por validar» indica que queda alguna prueba física o de experiencia de juego. Ver el resultado técnico y la prueba restante en cada entrada.
+
+| Parche | Estado | Entrega y comprobación |
+|---|---|---|
+| A01 | Verificado | Inventario y referencias de las pantallas anteriores al rediseño. |
+| A02 | Por validar | Tipografía y componentes comunes. Español, foco, contraste, adaptación y carga local. |
+| A03 | Por validar | Portada y menú vivos. Conservar composición y misión, limitar movimiento. |
+| A04 | Por validar | Selección de técnicos, modo y sala. Respetar bloqueo de etapa y ejercicios. |
+| A05 | Por validar | Ajustes, pausa y LAN. Probar roles, cancelación, reconexión y controles. |
+| A06 | Por validar | HUD y avisos. Probar J2, combos, jefes y zonas concurridas. |
+| A07 | Por validar | Resultados, medallas y récords. Comparar valores y guardado. |
+| A08 | Por validar | Transiciones de burbujas. Revisar tiempos y movimiento reducido. |
+| C01 | Por validar | Storyboard de las 12 salas. Separar canon y propuestas. |
+| C02 | Por validar | Diálogo y retratos. Avanzar y omitir con los tres tipos de entrada. |
+| C03 | Por validar | Secuencias. Congelar simulación y comparar omisión, pausa y LAN. |
+| C04 | Por validar | Introducción. Mantener reintentos rápidos y práctica directa. |
+| C05 | Por validar | Paso entre mundos. Conservar vidas, energía y desbloqueo. |
+| C06 | Por validar | Presentaciones de jefes y guardianes. Mantener patrones y estadísticas. |
+| C07 | Por validar | Pistas de Manchita. Comprobar continuidad, silueta y señales sin sonido. |
+| C08 | Por validar | Rescate. Verificar mancha, reencuentro y una sola recompensa. |
+| C09 | Por validar | Epílogo, créditos y álbum. Repetir sin alterar progreso. |
+| C10 | Por validar | Gestos de los protagonistas. Comparar poses y colisiones. |
+| A09 | Por validar | Integración sonora. Probar mezcla, silencio y motivo de Manchita. |
+| A10 | Por validar | Revisión integral en ambos mundos, todos los modos y equipos físicos. |
+
+## Refinamiento arcade · propuesta independiente de P27
+
+Todos los parches esperan aprobación. [Referencia, riesgos y criterios de aceptación](docs/REFINAMIENTO.md).
+
+| Parche | Estado | Objetivo |
+|---|---|---|
+| P28 | Propuesto | Una vida por cada 10.000 puntos del equipo. |
+| P29 | Propuesto | Igualar la captura del escudo amarillo con un uso. |
+| P30 | Propuesto | Distinguir el disparo especial de Daniel. |
+| P31 | Propuesto | Mostrar los impactos del pulso de Daniela. |
+| P32 | Propuesto | Verificar los límites de protección del impulso. |
+| P33 | Propuesto | Estela durante el desplazamiento. |
+| P34 | Propuesto | Resistencia de Pistón Chueco y Doña Espora. |
+| P35 | Propuesto | Movilidad diferenciada de guardianes. |
+| P36 | Propuesto | Distribuir refuerzos en cuatro ascensos. |
+| C11 | Propuesto | Ampliar los momentos narrativos principales. |
+| A11 | Propuesto | Celebración del rescate y resultados. |
+| A12 | Propuesto | Vitrina de medallas por mundo. |
+| A13 | Propuesto | Manual con demostraciones y práctica. |
+| A14 | Propuesto | Revisar la lectura de las demás pantallas. |
+| P37 | Propuesto | Comparar el balance conjunto y documentar pendientes. |
+
 ## Repetir la prueba local
 
 Ejecutar `node tests/referencia.cjs` desde la raíz con Node 22 y Chrome o Edge. En este PC también funciona `& "$env:TEMP\bubble-bots-node.exe" tests/referencia.cjs` en PowerShell. Usa un perfil temporal. El guion simula el tiempo y las entradas en el navegador y comprueba el menú. Desde P02 exige que la pausa conserve la partida. La prueba LAN se realiza por separado.
@@ -96,3 +177,30 @@ Ejecutar `node tests/referencia.cjs` desde la raíz con Node 22 y Chrome o Edge.
 | 2026-12-12 | P21 | En Chrome pasaron transiciones simuladas de 12 salas, victoria, medallas, reinicio, derrota y recarga en perfil temporal. | Falta campaña jugada en ambos modos, escucha, rendimiento sostenido y dispositivos físicos. |
 | 2026-12-12 | V01 | Portada con técnicos originales, título pixelado, retratos, barras de energía, luces y menú de pausa. Chrome dibujó las 12 portadas y salas. Revisadas capturas de Fábrica, Invernadero y móvil emulado. LAN correcta en dos instancias locales. | Validar en teléfono físico y durante combate intenso. Rediseño local. |
 | 2026-12-12 | V02 | Daniel y Daniela aparecen por nombre en portada, controles, selección y marcador. Manchita tiene una sola mancha amarilla a la derecha de la imagen en portada y las tres viñetas. Misión visible durante la partida y desenlace personalizado. | Validar en teléfono físico. Cambios locales. |
+| 2026-12-12 | P22 | Respaldadas V01 y V02 en GitHub. Ejercicio en Nivel inicial. Chrome automatizado, 10 intentos por modalidad con Daniel, Daniela y cooperativo. Sin escrituras en el guardado. LAN en un PC con pase de 600 puntos, pausa y repetición. | Validación humana y LAN física. P22 local. |
+| 2026-12-12 | P23 | Marcas y flecha reutilizan nearbyBubble. Chrome probó 3 capturas, ambas orientaciones y los tres modos. Pendiente lectura en LAN. | P24 · Ayuda por dispositivo |
+| 2026-12-12 | P24 | Chrome comprobó tecla modificada, mando, desconexión y táctil simulados. Faltan dispositivos físicos. | P25 · Rebote y altura |
+| 2026-12-12 | P25 | 18 intentos en Chrome, fallo y dos éxitos por ejercicio y modalidad. Guardado intacto. Dos perfiles LAN locales sincronizaron las tres jugadas y la selección de ambos jugadores. | P26 · Doble relevo |
+| 2026-12-12 | P26 | Activación de dos capturas con una cadena en Línea de montaje. Chrome verificó los tres modos, reinicio, 300 puntos y reto original independiente. Invitado LAN sincronizado en el mismo PC. Guía actualizada. | P27 · Prototipo de saltador tras validar aprendizaje |
+| 2026-12-12 | Revisión P23–P26 | Verificado el lanzamiento de J2 entre tres capturas por LAN local. Revisadas las marcas y Dos pisos en escritorio y con pantalla táctil emulada de 740 × 360. Daniel indicó que todavía no han probado las jugadas. | Registrar la primera técnica aprendida y repetida. |
+| 2026-12-13 | A01 | Respaldo local de 45 archivos. Inventario de 17 imágenes, 11 capturas en docs/arte y plan artístico. Referencia y dos perfiles LAN en Chrome correctos. | A02 · Tipografía y componentes |
+| 2026-12-13 | A02 | Pixelify Sans local, marcos, biseles, foco y selector. Revisadas capturas de escritorio y móvil emulado. Referencia y LAN local correctas. Pendiente lectura en dispositivos físicos. | A03 · Portada y menú |
+| 2026-12-13 | A03 | Manchita en la cabecera sobre el paisaje de etapa. Burbujas decorativas independientes, placas de nombres y arranque lateral táctil de 44 px en horizontal. Capturas a 1280, 740, 568 y 390 px. Referencia y LAN local correctas. Pendiente teléfono físico. | A04 · Equipo y recorrido |
+| 2026-12-13 | A04 | Selección ilustrada, sala y posición de etapa. Chrome verificó fuente, tres modos, jugadas, pausa y guardado. En LAN local J2 vio la misma sala y obtuvo 600 puntos con pase. Pendiente prueba en dos equipos. | A05 · Pausa, ajustes y LAN |
+| 2026-12-13 | A05 | Pestaña Red, estados de sonido y confirmación propia. Chrome verificó seis secciones, modo ligero, abandono y cancelación. Se corrigió el cierre doble con Esc. Dos perfiles LAN conservaron pausa y puntos. Pendiente mando físico y reconexión entre equipos. | A06 · Marcador y avisos |
+| 2026-12-13 | A06 | Marcadores arcade, barras segmentadas y avisos con topes de color. Revisados Línea de montaje, Raíz Madre y Dos pisos en Chrome. Referencia y pase LAN correctos. Falta comprobar lectura y rendimiento en móvil físico. | A07 · Resultados y medallas |
+| 2026-12-13 | A07 | Resultado con retrato en campaña, total de medallas y aviso de récord. Se probaron marca nueva, empate, histórico, recarga y LAN local. Revisada derrota a 390 px y vitrina a 960 px. Pendiente teléfono físico. | A08 · Cortinilla de burbujas |
+| 2026-12-13 | A08 | Las viñetas usan burbujas turquesas y rosadas sin añadir tiempo. Revisadas capturas del mismo instante en Chrome, modo ligero y movimiento reducido. Referencia y LAN local correctas. Pendiente fluidez en móvil y omisión de escenas en C03. | C01 · Storyboard de campaña |
+| 2026-12-13 | C01 | STORYBOARD.md reúne 19 momentos, reparto, audio, modos y recursos. Cotejadas las 12 salas con levels.js. Mismo ejecutable validado en A08. Pendiente evaluar tono y ritmo jugando. | C02 · Diálogos y retratos |
+| 2026-12-13 | C02 | Las tres viñetas integran nombre, retrato y texto breve. Capturas de los tres paneles, referencia y cooperativo LAN local correctos. Pendiente lectura en teléfono y valoración del tono. | C03 · Control de escenas |
+| 2026-12-13 | C03 | Reloj de combate aislado. Chrome comparó pausa y reproducción, Enter y botón Omitir con los dos técnicos y el equipo. Cierre único y datos intactos. En LAN el anfitrión omitió y J2 retomó la partida. Pendiente Select físico y táctil real. | C04 · Introducción al rescate |
+| 2026-12-13 | C04 | Apertura de 9,8 s con poses, burbuja, compuerta y primera viñeta. Usa el retrato de Manchita. Reintentos sin introducción. Subtítulos táctiles compactos revisados a 740 px. Pruebas locales y LAN correctas. Falta valoración humana. | C05 · Puerta del Invernadero |
+| 2026-12-13 | C05 | Tras el Capataz se abre la compuerta hacia Semilleros. Entrada directa sin repetir la puerta. Chrome verificó cambio de sala, vidas, energía y puntos, además de referencia y LAN local. Pendiente reconexión física. | C06 · Presentación de jefes |
+| 2026-12-13 | C06 | Entradas ilustradas del Capataz y Raíz Madre. Los guardianes aparecen en la transición hacia sus salas. Conservadas las duraciones y estadísticas. Referencia y LAN local correctas. Pendiente lectura durante partida real. | C07 · Pistas de Manchita |
+| 2026-12-13 | C07 | Huellas doradas en seis fondos de campaña y retrato tras el cristal en el Dosel. Sin objetos ni colisiones nuevas. Revisada cinta con gráficos ligeros, referencia y LAN. Falta observar si los jugadores reconocen las pistas. | C08 · Reencuentro |
+| 2026-12-13 | C08 | Daniel y Daniela corren al encuentro del retrato de Manchita y termina en el abrazo ilustrado original. Verificados reproducción, omisión, medallas y LAN local. Pendiente valoración del ritmo. Manchita aún no tiene sprite de carrera. | C09 · Epílogo y álbum |
+| 2026-12-13 | C09 | Vuelta al taller y créditos en Manual. Reproducción silenciosa local de los tres capítulos. Chrome comprobó que no varían reloj, puntos, actores ni almacenamiento. Pruebas generales y LAN correctas. Pendiente prueba táctil real. | C10 · Gestos de los protagonistas |
+| 2026-12-13 | C10 | Poses alternadas de reposo, acción y celebración en portada, taller y rescate. Reutilización de la hoja arcade. Pruebas de movimiento y LAN correctas. Pendiente opinión sobre el ritmo. | A09 · Sonido de interfaz y rescate |
+| 2026-12-13 | A09 | Tres notas del tema de historia en las pistas narrativas. Pulsación local para pestañas y equipo. Chrome registró 392, 523 y 659 Hz y silencio con efectos desactivados. Referencia y LAN local correctas. Pendiente escucha en altavoces y audífonos. | A10 · Revisión integral |
+| 2026-12-13 | A10 | Pruebas de referencia, seis pestañas en siete tamaños, pantalla completa, mando simulado, álbum y reconexión de J2 durante la historia en un PC. [Capturas y resultados](docs/arte/REVISION.md). | Pruebas físicas, valoración del ritmo y aprendizaje de una técnica antes de P27. |
+| 2026-12-13 | Plan arcade | Daniel completó la campaña con unos 27.000 puntos. Respaldo local de 127 archivos verificado con SHA-256. Referencia y pruebas temporales en Chrome sobre escudo, vidas, impulso y guardianes. Sin cambios de juego. | Aprobación de la secuencia. P27 sigue pendiente. |

@@ -24,7 +24,7 @@ const combat = (() => {
   const moduleBay = { x: 238, y: 388, w: 20, h: 20 };
   const captureDuration = 5.5;
   let time, bolts, cells, combo, roomChain, challengeComplete, passedBossHits, moduleReturnsAt;
-  let hitLabels, rescue, rescued, bonus, lootIndex;
+  let hitLabels, rescue, rescued, bonus, lootIndex, relayDone;
 
   function reset() {
     time = 0;
@@ -33,6 +33,7 @@ const combat = (() => {
     combo = null;
     roomChain = 0;
     challengeComplete = false;
+    relayDone = false;
     passedBossHits = 0;
     moduleReturnsAt = 0;
     hitLabels = [];
@@ -45,10 +46,13 @@ const combat = (() => {
   }
 
   function challengeStatus() {
+    if (carom.active()) return carom.goal;
     const level = levels[levelIndex];
     const alternatives = challenges[level.id];
     const description = level.challenge ?? (isSolo() ? alternatives[1] ?? alternatives[0] : alternatives[0]);
-    return `${challengeComplete ? 'Reto cumplido' : 'Reto pendiente'} · ${description}`;
+    const relay = level.id !== 'assembly' ? '' : relayDone ? '\n★ Doble relevo conseguido'
+      : '\nOpcional · Doble relevo · Activa otras dos burbujas con un solo lanzamiento.';
+    return `${challengeComplete ? 'Reto cumplido' : 'Reto pendiente'} · ${description}${relay}`;
   }
 
   function roomMetrics() {
@@ -174,10 +178,36 @@ const combat = (() => {
     return nearest;
   }
 
+  function markLaunch(robot, player) {
+    ctx.save();
+    ctx.translate(robot.x + robot.w / 2, robot.y + robot.h / 2);
+    const color = playerColors[player.i];
+    const radius = player.i ? 26 : 22;
+    ctx.beginPath();
+    for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
+      ctx.moveTo(dx * (radius - 7), dy * radius);
+      ctx.lineTo(dx * radius, dy * radius);
+      ctx.lineTo(dx * radius, dy * (radius - 7));
+    }
+    ctx.translate(0, player.i ? 6 : -6);
+    ctx.scale(player.face, 1);
+    ctx.moveTo(23, -4);
+    ctx.lineTo(29, 0);
+    ctx.lineTo(23, 4);
+    ctx.strokeStyle = '#101329';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function launchNearby(player) {
     const robot = nearbyBubble(player);
     if (!robot) return false;
     startRoll(robot, player, player.face);
+    if (!carom.active() && levels[levelIndex].id === 'assembly') robot.chain.relays = 0;
     robot.magnetic = player.magnetReady;
     player.magnetReady = false;
     music.effect('launch');
@@ -467,7 +497,7 @@ const combat = (() => {
     combo = chain;
     roomChain = Math.max(roomChain, chain.hits);
     charge(players[roller.owner], roller.passed ? 23 : 17);
-    if (chain.hits === 2 || chain.hits === 4 || chain.hits === 6) {
+    if (!carom.active() && (chain.hits === 2 || chain.hits === 4 || chain.hits === 6)) {
       const cell = body(target.x + target.w / 2 - 8, target.y + 7, 16, 16);
       cells.push({ ...cell, vy: -205, ttl: 10 });
     }
@@ -488,8 +518,13 @@ const combat = (() => {
   }
 
   function checkChallenge(roller, target) {
-    if (challengeComplete) return;
     const chain = roller.chain;
+    // Solo las cadenas iniciadas con Lanzar pueden conseguir el relevo.
+    if (!relayDone && target.mode === 'trapped' && chain.relays !== undefined && ++chain.relays === 2) {
+      relayDone = true;
+      announce('★ Doble relevo · ¡Dos burbujas activadas!', '#a1fbe4');
+    }
+    if (challengeComplete) return;
     if (roller.passed) chain.passedHits = (chain.passedHits ?? 0) + 1;
     if (chain.rebounded) chain.wallHits = (chain.wallHits ?? 0) + 1;
     const y = target.y + target.h;
@@ -536,7 +571,7 @@ const combat = (() => {
     greenhouse.step(dt);
     bosses.step(dt);
     ageScorePopups(dt);
-    if (previous < highPressureAt && time >= highPressureAt) {
+    if (!carom.active() && previous < highPressureAt && time >= highPressureAt) {
       announce(levels[levelIndex].stage ? '¡Alerta! Las criaturas atacan con más frecuencia' : '¡Alerta! Robots acelerados');
     }
     if (levels[levelIndex].module && time >= moduleReturnsAt) {
@@ -729,12 +764,11 @@ const combat = (() => {
       const y = player.y + player.h / 2;
       if (player.magnetReady) rect('#9df4ff', x - 3, player.y - 20, 6, 6);
       const nearby = nearbyBubble(player);
-      if (nearby && isLocalPlayer(player.i)) {
-        const label = keyLabel(controls[inputSlot(player.i)][3]);
-        ctx.font = 'bold 12px system-ui';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = playerColors[player.i];
-        ctx.fillText(`${label} · Lanzar`, x, player.y - 7);
+      if (nearby && state === 'playing') markLaunch(nearby, player);
+      if (nearby && state === 'playing' && isLocalPlayer(player.i)) {
+        const crowded = player.i && players[0].lives && gap(player, players[0]) < 105 && !lan.inRoom();
+        combatLabel(launchHint(player.i), Math.max(65, Math.min(mapWidth - 65, x)),
+          player.y - (crowded ? 45 : 28), playerColors[player.i]);
       }
       if (player.overdriveFlash > 0) {
         const progress = 1 - player.overdriveFlash / 0.52;
@@ -853,12 +887,15 @@ const combat = (() => {
       const x = player.i ? mapWidth - 202 : 20;
       const energy = player.overdrive ? player.overdrive / overdriveDuration * 100 : player.energy;
       const ready = player.energy >= 100;
-      const fill = 182 * energy / 100;
-      rect('#303554', x, 58, 182, 6);
-      rect(ready || player.overdrive ? '#ffd46d' : playerColors[player.i], player.i ? x + 182 - fill : x, 58, fill, 6);
-      for (let n = 1; n < 10; n++) rect('#101329', x + Math.round(n * 18.2), 58, 2, 6);
+      const fill = Math.round(182 * energy / 100);
+      const start = player.i ? x + 182 - fill : x;
+      rect('#101329', x - 2, 55, 186, 12);
+      rect('#414568', x, 57, 182, 8);
+      rect(ready || player.overdrive ? '#ffd46d' : playerColors[player.i], start, 57, fill, 8);
+      rect('#ffffff94', start, 57, fill, 2);
+      for (let n = 1; n < 10; n++) rect('#101329', x + Math.round(n * 18.2), 57, 2, 8);
       ctx.fillStyle = ready ? '#ffdc8e' : '#b4cbdb';
-      ctx.font = 'bold 13px system-ui';
+      ctx.font = 'bold 14px system-ui';
       ctx.textAlign = player.i ? 'right' : 'left';
       const activate = isLocalPlayer(player.i) ? overdriveHint(player.i) : 'Sobrecarga lista';
       const label = player.overdrive ? `Sobrecarga · ${Math.ceil(player.overdrive)} s` : ready ? activate
@@ -881,12 +918,12 @@ const combat = (() => {
   }
 
   function view() {
-    return { time, bolts, cells, combo, roomChain, challengeComplete, moduleReturnsAt, hitLabels, bonus,
+    return { time, bolts, cells, combo, roomChain, challengeComplete, relayDone, moduleReturnsAt, hitLabels, bonus,
       rescue: rescue && { beacon: rescue.beacon, carrier: rescue.carrier?.i } };
   }
 
   function show(view) {
-    ({ time, bolts, cells, combo, roomChain, challengeComplete, moduleReturnsAt, hitLabels, bonus } = view);
+    ({ time, bolts, cells, combo, roomChain, challengeComplete, relayDone, moduleReturnsAt, hitLabels, bonus } = view);
     rescue = view.rescue && { beacon: view.rescue.beacon, carrier: players[view.rescue.carrier] };
     for (const cell of cells) if (cell.rescue) cell.ttl = Infinity;
   }
@@ -895,7 +932,7 @@ const combat = (() => {
     view, show,
     guardian: kind => guardians[kind], hitGuardian, dropReward,
     hitByShot, addHit, reflect, step, intercept, hitPlayer, draw, drawHud, comboLabel,
-    launchNearby, bounce, curveOnBelt, checkChallenge, challengeStatus, roomMetrics, startRescue,
+    nearbyBubble, launchNearby, bounce, curveOnBelt, checkChallenge, challengeStatus, roomMetrics, startRescue,
     scorePopup, beginBonus, stepBonus, bonusSummary,
     bonusActive: () => bonus?.left > 0 };
 })();

@@ -13,6 +13,7 @@ const music = (() => {
     hit: ['square', 280, 520, 0.12, 0.065],
     chainHit: ['triangle', 420, 650, 0.17, 0.14],
     bubblePop: ['sine', 920, 260, 0.105, 0.14],
+    manchita: ['triangle', 392, 392, 0.16, 0.13],
     bossPhase: ['sawtooth', 115, 290, 0.32, 0.12],
     bossDown: ['triangle', 510, 95, 0.42, 0.19],
     bossIntro: ['square', 98, 196, 0.58, 0.12],
@@ -44,7 +45,7 @@ const music = (() => {
   };
   let track = musicTracks.assembly;
   let trackName = 'assembly', effectObserver;
-  let context, output, effectsOutput, nextTime = 0, step = 0;
+  let context, output, effectsOutput, menuOutput, nextTime = 0, step = 0;
   let trackOutput, noise;
   let enabled = true;
   let effectsEnabled = true;
@@ -56,6 +57,7 @@ const music = (() => {
     output.gain.setTargetAtTime(playing && enabled ? 0.25 : 0, context.currentTime, 0.015);
     const effectsAudible = effectsEnabled && (playing || allowEffectTail);
     effectsOutput.gain.setTargetAtTime(effectsAudible ? 0.65 : 0, context.currentTime, 0.015);
+    menuOutput.gain.setTargetAtTime(effectsEnabled ? 0.5 : 0, context.currentTime, 0.01);
   }
 
   function unlock() {
@@ -68,6 +70,8 @@ const music = (() => {
       effectsOutput = context.createGain();
       effectsOutput.gain.value = 0;
       effectsOutput.connect(context.destination);
+      menuOutput = context.createGain();
+      menuOutput.connect(context.destination);
       adjustVolume();
     }
     if (context.state === 'suspended') {
@@ -209,6 +213,12 @@ const music = (() => {
   });
 
   return {
+    // Las pulsaciones del menú son locales, incluso con la partida pausada.
+    select() {
+      if (!effectsEnabled) return;
+      unlock();
+      if (context) tone('sine', 523, 784, context.currentTime, 0.085, 0.082, menuOutput);
+    },
     restoreSettings() {
       if (!Audio) return;
       enabled = readLocal('bubble-bots-music', true) !== false;
@@ -240,7 +250,11 @@ const music = (() => {
       const pitch = 2 ** (Math.min(combo - 1, 8) / 6);
       const now = context.currentTime;
       tone(type, start * pitch, end * pitch, now, duration, level, effectsOutput);
-      if (name === 'chainHit') {
+      if (name === 'manchita') {
+        // Sol, do y mi, las tres primeras notas del tema de historia.
+        tone('triangle', 523, 523, now + 0.15, 0.18, 0.13, effectsOutput);
+        tone('triangle', 659, 659, now + 0.3, 0.35, 0.12, effectsOutput);
+      } else if (name === 'chainHit') {
         tone('sine', start * pitch * 2.01, end * pitch * 1.5, now + 0.014, 0.11, 0.075, effectsOutput);
       } else if (name === 'bossPhase') {
         tone('square', 300, 615, now + 0.12, 0.21, 0.08, effectsOutput);

@@ -22,6 +22,66 @@ window.addEventListener('load', async () => {
       return;
     }
     check(levels.length === 12, 'Se esperaban 12 salas');
+    const font = await document.fonts.load('700 18px "Pixelify Sans"', '¿Dónde está Manchita? ¡Sí! Ñ');
+    check(font.length === 1 && font[0].status === 'loaded', 'Fuente arcade local');
+    for (const choice of crew) {
+      choice.click();
+      check(playMode.value === choice.dataset.mode && choice.getAttribute('aria-pressed') === 'true'
+        && crew.filter(el => el.getAttribute('aria-pressed') === 'true').length === 1, 'Equipo seleccionado');
+    }
+    log('A02–A04 · Fuente local y elección de equipo');
+    for (const mode of ['solo-1', 'solo-2', 'coop']) {
+      playMode.value = mode;
+      preparePractice();
+      button.click();
+      const snapshot = () => JSON.stringify({clock, score, players, robots, shots,
+        metrics: combat.roomMetrics(), storage: localStorage});
+      const before = snapshot();
+      const duration = presentation.view().duration;
+      simulateFrame(0.1);
+      check(presentation.view().elapsed > 0 && snapshot() === before, 'Reloj durante la historia');
+      toggle();
+      skipCurrentScene();
+      check(state === 'paused' && presentation.active(), 'Omisión en pausa');
+      toggle();
+      if (mode === 'solo-1') {
+        key('Enter', true);
+        key('Enter', false);
+      } else if (mode === 'solo-2') skipScene.click();
+      else presentation.step(duration);
+      check(!presentation.active() && snapshot() === before, 'Salida de la historia ' + mode);
+      let calls = 0;
+      presentation.start('room', 1.6, {boss:true}, () => calls++);
+      skipCurrentScene();
+      skipCurrentScene();
+      check(calls === 1 && snapshot() === before, 'Transición única');
+      preparePractice();
+    }
+    log('C03 · Omitir, reproducir y pausar sin tiempo de combate ni doble cierre');
+    openGuide();
+    for (const tab of menuSections) {
+      tab.click();
+      check(!document.getElementById(tab.getAttribute('aria-controls')).hidden, 'Sección ' + tab.textContent);
+    }
+    document.querySelector('[aria-controls="menu-manual"]').click();
+    document.querySelector('#album').open = true;
+    const albumState = () => JSON.stringify([state, clock, players, robots, score, localStorage]);
+    const beforeAlbum = albumState();
+    for (const item of albumButtons) {
+      item.click();
+      check(replaying && !guide.open && presentation.active(), 'Inicio de capítulo');
+      const duration = presentation.view().duration;
+      for (let step = 0; step < duration; step++) {
+        draw();
+        if (step + 1 < duration) presentation.step(1);
+      }
+      if (item.dataset.panel === '1') skipCurrentScene();
+      else presentation.step(duration);
+      check(!replaying && guide.open && albumState() === beforeAlbum, 'El álbum alteró la partida');
+    }
+    document.querySelector('#album').open = false;
+    guide.close();
+    log('A10 · Menú y tres capítulos con estado intacto');
     playMode.value = 'solo-1';
     practice.checked = true;
     for (let i = 0; i < levels.length; i++) {
@@ -339,20 +399,22 @@ window.addEventListener('load', async () => {
       document.querySelector('#open-guide').click();
       const snapshot = () => JSON.stringify({ levelIndex, players, score, bestCombo, robots, clock });
       const before = snapshot();
-      const settings = [practice, practiceLevel, startingLives, playMode, stageStart];
+      const settings = [practice, practiceLevel, startingLives, playMode, stageStart, ...crew];
       check(settings.every(el => el.disabled), 'Ajuste disponible durante la pausa');
       practice.click();
       lightGraphics.click();
       check(lightGraphics.checked, 'Gráficos bloqueados');
       lightGraphics.click();
       const end = document.querySelector('#end-round');
-      const confirm = window.confirm;
-      window.confirm = () => false;
       end.click();
+      check(exitDialog.open && document.activeElement === exitCancel, 'Foco seguro al abandonar');
+      exitCancel.dispatchEvent(new KeyboardEvent('keydown', {code:'Escape', bubbles:true, cancelable:true}));
+      check(!exitDialog.open && guide.open && before === snapshot(), 'Esc cerró la pausa');
+      end.click();
+      exitCancel.click();
       check(state === 'paused' && practice.checked && before === snapshot(), 'Cancelar alteró la partida');
-      window.confirm = () => true;
       end.click();
-      window.confirm = confirm;
+      exitAccept.click();
       check(state === 'ready' && score === 0 && !practice.disabled, 'Abandono confirmado');
       practiceLevel.value = '';
       practiceLevel.dispatchEvent(new Event('change'));
@@ -366,6 +428,138 @@ window.addEventListener('load', async () => {
       field.dispatchEvent(new Event('change'));
     };
     check(!greenhouseUnlocked && stageStart.options[1].disabled, 'Perfil nuevo');
+    const beforeDrill = JSON.stringify(localStorage);
+    for (const mode of ['solo-1', 'solo-2', 'coop']) {
+      select(playMode, mode);
+      for (const face of [-1, 1]) {
+        reset();
+        setState('playing', '', 'Pausar');
+        robots = [470, 505, 540].map(x => makeRobot(x, 610, 1));
+        for (const robot of robots) combat.hitByShot(robot, {owner:0, vx:480, color:'#fff'});
+        for (const p of players) Object.assign(p, {x:500, face:p.i ? -face : face});
+        draw();
+        for (const p of players.filter(p => p.lives)) {
+          const selected = combat.nearbyBubble(p);
+          check(selected && combat.launchNearby(p) && selected.mode === 'rolling' &&
+            selected.direction === p.face, 'Selección y lanzamiento');
+        }
+      }
+      preparePractice();
+    }
+    log('P23 · tres burbujas, dos orientaciones y selección compartida');
+    const previousFire = controls[0][3];
+    controls[0][3] = 'KeyG';
+    lastDevice[0] = 'keyboard';
+    lastDevice[1] = 'touch';
+    check(launchHint(0) === 'G · Lanzar' && launchHint(1) === 'Toca Disparar', 'Ayudas locales');
+    lastDevice[0] = 'pad';
+    padSlots[0] = 0;
+    check(launchHint(0).includes('□'), 'Lanzamiento con mando');
+    padSlots[0] = null;
+    check(launchHint(0).startsWith('G '), 'Desconexión del mando');
+    controls[0][3] = previousFire;
+    lastDevice.fill('keyboard');
+    log('P24 · reasignación, mando, desconexión y táctil simulados');
+    for (const mode of ['solo-1', 'solo-2', 'coop']) {
+      select(playMode, mode);
+      select(practiceLevel, 'carom');
+      check(carom.active() && practice.checked && startingLives.disabled, 'Entrada al ejercicio');
+      for (let attempt = 0; attempt < 10; attempt++) {
+        button.click();
+        const p = players.find(player => player.lives);
+        check(state === 'playing' && p.x === 300 && robots.length === 3 && !score, 'Reinicio');
+        if (!attempt) for (let i = 0; i < 360; i++) tick();
+        check(robots[0].mode === 'trapped' && robots[1].x === 760, 'Formación estable');
+        key('KeyD', true);
+        for (let i = 0; i < 16; i++) tick();
+        key('KeyD', false);
+        if (attempt === 1) key('KeyA', true);
+        key('KeyF', true);
+        tick();
+        key('KeyF', false);
+        key('KeyA', false);
+        check(robots[0].mode === 'rolling', 'Lanzamiento preparado');
+        if (attempt === 2) {
+          combat.hitByShot(robots[1], {owner:p.i, heavy:false, vx:480, color:'#ffffff'});
+          p.x = 730;
+          pressed.add('KeyF');
+        }
+        if (mode === 'coop' && attempt === 3) {
+          for (let i = 0; i < 20; i++) tick();
+          pressed.add('KeyL');
+        }
+        for (let i = 0; i < 220 && state === 'playing'; i++) tick();
+        keys.clear();
+        const fail = attempt === 1 || attempt === 2;
+        check(state === (fail ? 'lost' : 'won') && !combat.bonusActive(), 'Resultado ' + mode + attempt);
+        if (!fail) check(bestCombo === 2 && score === (mode === 'coop' && attempt === 3 ? 600 : 300),
+          'Puntuación de práctica ' + score);
+        draw();
+      }
+      practice.click();
+      check(!carom.active() && state === 'ready' && robots.length === 12, 'Salida a campaña');
+    }
+    for (const mode of ['solo-1', 'solo-2', 'coop']) {
+      select(playMode, mode);
+      for (const id of ['bank', 'loft']) {
+        select(practiceLevel, id);
+        check(document.querySelector('#route-name').textContent === carom.title &&
+          document.querySelectorAll('#route-steps span').length === 3, 'Ruta de práctica');
+        for (const win of [false, true, true]) {
+          button.click();
+          const p = players.find(player => player.lives);
+          if (win && id === 'loft') {
+            for (const code of ['KeyW', 'KeyW', 'KeyS', 'KeyS']) {
+              pressed.add(code);
+              for (let i = 0; i < 55; i++) tick();
+            }
+            check(p.magnetReady && p.y === 574, 'Recoger y bajar ' + p.y);
+          }
+          key('KeyD', true);
+          for (let i = 0; i < (id === 'bank' ? 16 : 31); i++) tick();
+          key('KeyD', false);
+          if (win && id === 'bank') key('KeyA', true);
+          pressed.add('KeyF');
+          tick();
+          key('KeyA', false);
+          for (let i = 0; i < 200 && state === 'playing'; i++) tick();
+          check(state === (win ? 'won' : 'lost'), [id, mode, win, state, p.x, score, status.textContent].join(' '));
+          if (win) check(score === 300, 'Dos impactos');
+        }
+        practice.click();
+        check(!carom.active() && state === 'ready', 'Salida de ' + id);
+      }
+    }
+    log('P25 · Rebote y altura en tres modos');
+    for (const mode of ['solo-1', 'solo-2', 'coop']) {
+      select(playMode, mode);
+      practice.click();
+      select(practiceLevel, 0);
+      button.click();
+      const p = players.find(player => player.lives);
+      Object.assign(p, {x: 530, face: 1});
+      robots = [560, 700, 860].map(x => Object.assign(makeRobot(x, 610, 1),
+        {mode: 'trapped', timer: 5, trapColor: '#fff'}));
+      const trapped = robots[1];
+      combat.checkChallenge({chain: {}, passed: false}, trapped);
+      for (let i = 0; i < 2; i++) combat.checkChallenge({chain: {relays: 0}}, trapped);
+      check(!combat.view().relayDone && combat.launchNearby(p), 'Sin acumular lanzamientos');
+      for (let i = 0; i < 20; i++) tick();
+      check(!combat.view().relayDone && score === 100, 'Un relevo');
+      for (let i = 0; i < 22; i++) tick();
+      check(combat.view().relayDone && score === 300 && !combat.roomMetrics().challenge,
+        'Doble relevo independiente ' + mode + ' ' + score);
+      const original = {chain: {rebounded:true}, passed: true, owner:p.i};
+      for (let i = 0; i < 3; i++) combat.checkChallenge(original, robots[0]);
+      check(combat.roomMetrics().challenge && score === 600, 'Reto original con sus puntos');
+      preparePractice();
+      check(!combat.view().relayDone, 'Reinicio de relevo');
+      if (practice.checked) practice.click();
+    }
+    log('P26 · Doble relevo y reto original independientes');
+    check(beforeDrill === JSON.stringify(localStorage), 'El ejercicio alteró registros');
+    log('P22 · 30 intentos, pase, fallos, salida y guardado');
+    practice.click();
     select(practiceLevel, greenhouseStart - 1);
     const stored = JSON.stringify(localStorage);
     completeLevel();
@@ -402,18 +596,26 @@ window.addEventListener('load', async () => {
         check(levelIndex === i && state === 'playing', 'Transición ' + i);
         completeLevel();
       }
-      for (let n = 0; n < 400 && presentation.active(); n++) presentation.step(physicsStep);
+      check(presentation.view().details.panel === 2, 'Falta el reencuentro');
+      if (mode === 'coop') skipCurrentScene();
+      else for (let n = 0; n < 1200 && presentation.active(); n++) presentation.step(physicsStep);
       check(state === 'won' && levels.every(level => medalResults()[level.id]), 'Victoria y medallas');
       button.click();
       presentation.clear();
       players.forEach(p => p.lives = 0);
       tick();
       check(state === 'lost', 'Derrota');
+      button.click();
+      check(state === 'playing' && !presentation.active(), 'Reintento sin repetir el inicio');
+      preparePractice();
     }
     log('P21 · transiciones, victoria, medallas, reinicio y derrota simulados en ambos modos');
     log('P03 · práctica sin guardado, 12 inicios libres y desbloqueo de campaña');
     writeLocal('bubble-bots-record', 990);
     renderMedals();
+    const medalCount = document.querySelectorAll('#medal-results td.earned').length;
+    check(medalCount > 0 && document.querySelector('#medal-progress').textContent ===
+      medalCount + ' / 36 medallas', 'Total de medallas');
     check(document.querySelector('#legacy-records').textContent.includes('990'), 'Histórico');
     select(stageStart, 0);
     for (const [mode, room, lives, points] of [['coop','','3',310], ['coop','','unlimited',800],
@@ -425,6 +627,9 @@ window.addEventListener('load', async () => {
       check(record === 0, 'Récord mezclado');
       score = points;
       finish(false);
+      check(status.textContent.includes('¡Nuevo récord!'), 'Aviso de récord');
+      finish(false);
+      check(!status.textContent.includes('¡Nuevo récord!'), 'Récord repetido');
       reset();
       check(record === points, 'Récord sin guardar');
     }

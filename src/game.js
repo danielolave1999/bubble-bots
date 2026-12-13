@@ -5,6 +5,7 @@ const fullscreen = document.querySelector('#fullscreen');
 const gamePage = canvas.closest('main');
 const ctx = canvas.getContext('2d');
 const button = document.querySelector('#start');
+const skipScene = document.querySelector('#skip-scene');
 const roundPanel = document.querySelector('#round-panel');
 const headerActions = button.parentElement;
 const status = document.querySelector('#status');
@@ -53,7 +54,10 @@ const stages = [
   { name: 'Invernadero desbordado', start: greenhouseStart, end: levels.length },
 ];
 const guide = document.querySelector('#guide');
+let replaying = false;
+const albumButtons = [...document.querySelectorAll('#album button')];
 const guideTitle = document.querySelector('#guide-title');
+const guideMission = document.querySelector('#guide-mission');
 const closeGuide = document.querySelector('#close-guide');
 const overdriveKeys = document.querySelector('#overdrive-keys');
 const practice = document.querySelector('#practice');
@@ -64,14 +68,49 @@ const stageStart = document.querySelector('#stage-start');
 const stageLock = document.querySelector('#stage-lock');
 const startingLives = document.querySelector('#starting-lives');
 const pausedSettings = document.querySelector('#paused-settings');
+const exitDialog = document.querySelector('#confirm-exit');
+const exitAccept = document.querySelector('#exit-accept');
+const exitCancel = document.querySelector('#exit-cancel');
+let pendingExit = null;
 document.querySelector('#end-round').addEventListener('click', () => {
-  if (state === 'paused' && !lan.isGuest() && confirmEndRound()) preparePractice();
+  if (state === 'paused' && !lan.isGuest()) confirmEndRound(preparePractice);
 });
 
-function confirmEndRound() {
-  if (state !== 'paused' && state !== 'playing') return true;
-  const scope = lan.isHost() ? ' para ambos jugadores' : '';
-  return window.confirm(`¿Abandonar la partida${scope}? Se perderá el progreso de esta partida.`);
+function cancelExit() {
+  pendingExit = null;
+  exitDialog.close();
+}
+exitCancel.addEventListener('click', cancelExit);
+// Una sola pulsación debe volver a la pausa, sin cerrar también el menú.
+exitDialog.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' && event.code !== 'Escape') return;
+  event.preventDefault();
+  event.stopPropagation();
+  cancelExit();
+});
+exitDialog.addEventListener('cancel', event => {
+  event.preventDefault();
+  cancelExit();
+});
+exitAccept.addEventListener('click', () => {
+  if (!exitDialog.open || !guide.open) return;
+  const action = pendingExit;
+  cancelExit();
+  action?.();
+});
+function confirmEndRound(action, label = 'Abandonar') {
+  if (state !== 'paused' && state !== 'playing') {
+    action();
+    return;
+  }
+  if (exitDialog.open) return;
+  document.querySelector('#exit-detail').textContent = lan.isGuest()
+    ? 'Saldrás de la sala y se interrumpirá la partida en red.'
+    : lan.isHost() ? 'Ambos jugadores perderán el avance de esta partida.'
+      : 'Perderás el avance de esta partida. Tus récords y medallas anteriores se conservan.';
+  exitAccept.textContent = label;
+  pendingExit = action;
+  exitDialog.showModal();
 }
 function readLocal(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
@@ -148,6 +187,7 @@ function body(x, y, w, h) {
 
 function setState(next, message, label) {
   if (state !== next) {
+    if (exitDialog.open) cancelExit();
     accumulator = 0;
     bufferedEdges.fill(0);
   }
@@ -156,19 +196,25 @@ function setState(next, message, label) {
     ? '¡Manchita a salvo!' : 'Rescata a Manchita';
   state = next;
   gamePage.dataset.state = next;
+  const albumLocked = next === 'paused' || next === 'playing' || lan.inRoom();
+  for (const item of albumButtons) item.disabled = albumLocked;
+  document.querySelector('#album-lock').hidden = !albumLocked;
   const locationForButton = next === 'ready' ? roundPanel : headerActions;
   if (button.parentElement !== locationForButton) locationForButton.append(button);
   roundPanel.hidden = next === 'playing';
+  document.querySelector('#result-dog').hidden = practice.checked || (next !== 'won' && next !== 'lost');
   music.setPlaying(next === 'playing', next === 'won' || next === 'lost');
   status.hidden = next === 'playing';
   status.textContent = message;
   button.textContent = label;
   closeGuide.textContent = next === 'paused' ? 'Continuar' : 'Volver';
   guideTitle.textContent = next === 'paused' ? 'Pausa' : 'Menú de juego';
+  guideMission.textContent = mission.textContent;
   button.disabled = lan.inRoom() && (lan.isGuest() || !lan.connected());
   const activeRound = next === 'playing' || next === 'paused';
   pausedSettings.hidden = next !== 'paused' || lan.isGuest();
   practice.disabled = practiceLevel.disabled = startingLives.disabled = activeRound || lan.isGuest();
+  if (carom.active()) startingLives.disabled = true;
   playMode.disabled = activeRound || lan.inRoom();
   stageStart.disabled = activeRound || practiceLevel.value !== '' || lan.isGuest();
   refreshStageLock();
@@ -182,14 +228,48 @@ function isBossKind(kind) {
   return Object.hasOwn(bosses.designs, kind);
 }
 
+const crew = [...document.querySelectorAll('#crew button')];
+for (const choice of crew) {
+  choice.addEventListener('click', () => {
+    if (playMode.disabled || choice.dataset.mode === playMode.value) return;
+    playMode.value = choice.dataset.mode;
+    playMode.dispatchEvent(new Event('change'));
+  });
+}
+
+function showRoute() {
+  const drill = carom.active() && carom.selected();
+  const stage = stageOf(levelIndex);
+  const room = levels[levelIndex];
+  const count = drill ? carom.drills.length : stage.end - stage.start;
+  const number = drill ? Number(drill.number) : levelIndex - stage.start + 1;
+  const place = drill ? 'Jugadas de maestro' : stage.name;
+  document.querySelector('#route').style.backgroundImage =
+    `linear-gradient(90deg, #0b0c23f5, #11122db0 55%, #10132820), url("assets/${scenery.backdrop(room)}")`;
+  document.querySelector('#route-place').textContent = `${place} · ${number} / ${count}`;
+  document.querySelector('#route-name').textContent = drill ? drill.title : room.name;
+  document.querySelector('#route-steps').replaceChildren(...Array.from({length: count}, (_, i) => {
+    const step = document.createElement('span');
+    step.classList.toggle('chosen', i === number - 1);
+    return step;
+  }));
+}
+
 function refreshStageLock() {
+  for (const choice of crew) {
+    choice.disabled = playMode.disabled;
+    choice.setAttribute('aria-pressed', String(choice.dataset.mode === playMode.value));
+  }
+  if (levels[levelIndex]) showRoute();
   stageStart.options[1].disabled = !greenhouseUnlocked;
   stageLock.hidden = greenhouseUnlocked || lan.isGuest() || practice.checked || practiceLevel.value !== '';
-  modeSummary.textContent = practice.checked
+  modeSummary.textContent = carom.active()
+    ? carom.goal + ' Práctica sin límite de vidas ni guardado. Elige otra sala para salir.'
+    : practice.checked
     ? 'Práctica · Una sala, energía al máximo y vidas infinitas para J1 o el técnico solista. Sin récords, medallas ni desbloqueos.'
     : practiceLevel.value !== ''
       ? 'Inicio libre · Juega desde esta sala y avanza a las siguientes sin desbloquear etapas. Elige «Primero de la etapa» para volver a campaña.'
-      : 'Campaña · Empieza al principio de la etapa elegida. Para un inicio libre, selecciona una de las 12 salas en Nivel inicial.';
+      : 'Campaña · Rescata a Manchita. En Nivel inicial también puedes elegir una sala o entrenar en Jugadas de maestro.';
 }
 
 function unlockGreenhouse() {
@@ -222,6 +302,7 @@ function recordKey() {
 }
 
 function initialLevel() {
+  if (carom.active()) return carom.selected().level;
   if (practiceLevel.value !== '') return Number(practiceLevel.value);
   return greenhouseUnlocked && Number(stageStart.value) === greenhouseStart ? greenhouseStart : 0;
 }
@@ -239,6 +320,7 @@ function medalResults() {
 
 function renderMedals() {
   const results = medalResults();
+  let earned = 0;
   const oldKey = isSolo() ? 'bubble-bots-record-solo' : 'bubble-bots-record';
   const history = stages.map((stage, i) => {
     const value = readLocal(oldKey + (i ? '-greenhouse' : ''), 0);
@@ -251,19 +333,26 @@ function renderMedals() {
     const result = results[level.id];
     const time = result?.time;
     const chain = result?.chain;
+    const badges = [false, Number.isFinite(time) && time <= level.medalTime,
+      Number.isFinite(chain) && chain >= level.medalChain, result?.challenge];
     const row = document.createElement('tr');
     for (const [i, label] of [level.name,
-      `${Number.isFinite(time) ? `${time <= level.medalTime ? '✓ ' : ''}${time.toFixed(1)} s` : '—'} / ≤${level.medalTime} s`,
-      `${Number.isFinite(chain) ? `${chain >= level.medalChain ? '✓ ' : ''}×${chain}` : '—'} / meta ×${level.medalChain}`,
+      `${Number.isFinite(time) ? `${badges[1] ? '✓ ' : ''}${time.toFixed(1)} s` : '—'} / ≤${level.medalTime} s`,
+      `${Number.isFinite(chain) ? `${badges[2] ? '✓ ' : ''}×${chain}` : '—'} / meta ×${level.medalChain}`,
       result?.challenge ? '✓ Cumplido' : '—',
     ].entries()) {
       const cell = document.createElement(i === 0 ? 'th' : 'td');
       if (i === 0) cell.scope = 'row';
+      if (badges[i]) {
+        cell.classList.add('earned');
+        earned++;
+      }
       cell.textContent = label;
       row.append(cell);
     }
     return row;
   }));
+  document.querySelector('#medal-progress').textContent = `${earned} / ${levels.length * 3} medallas`;
 }
 
 function saveMedals() {
@@ -292,6 +381,10 @@ function readyMessage() {
     setState('ready', 'Crea una sala o únete para jugar en red.', 'Abrir menú de partida');
     return;
   }
+  if (carom.active()) {
+    setState('ready', 'Jugadas de maestro · ' + carom.selected().number + '\n' + carom.title, 'Empezar jugada');
+    return;
+  }
   if (practice.checked) {
     setState('ready', `Práctica · ${stageOf(levelIndex).name}\n${levels[levelIndex].name}`, 'Empezar práctica');
     return;
@@ -306,8 +399,14 @@ function preparePractice() {
   reset();
   readyMessage();
 }
-practice.addEventListener('change', preparePractice);
-practiceLevel.addEventListener('change', preparePractice);
+practice.addEventListener('change', () => {
+  if (!practice.checked && carom.selected()) practiceLevel.value = '';
+  preparePractice();
+});
+practiceLevel.addEventListener('change', () => {
+  if (carom.selected()) practice.checked = true;
+  preparePractice();
+});
 stageStart.addEventListener('change', preparePractice);
 playMode.addEventListener('change', () => {
   preparePractice();
@@ -317,6 +416,10 @@ function reset() {
   presentation.clear();
   music.rewind();
   score = bestCombo = passes = elapsed = 0;
+  if (carom.active()) {
+    carom.prepare();
+    return;
+  }
   record = Math.max(0, Number(readLocal(recordKey(), 0)) || 0);
   lifeLimit = startingLives.value === 'unlimited' ? Infinity : Number(startingLives.value);
   if (practice.checked) loadLevel(initialLevel(), [Infinity, isSolo() ? Infinity : lifeLimit], [100, 100]);
@@ -368,7 +471,8 @@ function loadLevel(index, lives, energy = [0, 0], points = [0, 0]) {
 }
 
 function labelRoom(level) {
-  canvas.setAttribute('aria-label', `Bubble Bots · ${level.name}`);
+  gamePage.dataset.world = level.stage ? 'greenhouse' : 'factory';
+  canvas.setAttribute('aria-label', `Bubble Bots · ${carom.active() ? carom.title : level.name}`);
   document.body.style.setProperty('--room-accent', scenery.accent(level));
 }
 
@@ -412,11 +516,13 @@ function applyNetworkFrame(view) {
     stageStart.value = startStage;
   }
   music.setTrack(view.track);
-  const message = view.state === 'ready' ? `${view.practice ? 'Práctica' : startRoom === '' ? 'Campaña' : 'Inicio libre'} · ${levels[levelIndex].name}\nEsperando que J1 empiece` : view.message;
+  if (startChanged) labelRoom(levels[levelIndex]);
+  const message = view.state === 'ready' ? `${view.practice ? 'Práctica' : startRoom === '' ? 'Campaña' : 'Inicio libre'} · ${carom.active() ? carom.title : levels[levelIndex].name}\nEsperando que J1 empiece` : view.message;
   if (startChanged || state !== view.state || status.textContent !== message) setState(view.state, message, 'Invitado · J2');
 }
 
 function lanModeChanged(active) {
+  if (exitDialog.open) cancelExit();
   keys.clear();
   pressed.clear();
   if (active) {
@@ -461,14 +567,15 @@ function roomIntro() {
   if (!level.boss) return;
   const kind = level.stage ? 'root' : 'boss';
   music.effect('bossIntro');
-  presentation.start('room', 1.6, { boss: true, name: bosses.designs[kind].name,
+  presentation.start('room', 1.6, { boss: true, kind, name: bosses.designs[kind].name,
     color: bosses.designs[kind].color }, () => {});
 }
 
-function storyScene(panel, done) {
-  music.setTrack('story');
+function storyScene(panel, done, fromFactory = false, replay = false) {
+  if (!replay) music.setTrack('story');
   const color = ['#ffcd74', '#8becdf', '#fff387'][panel];
-  presentation.start('story', panel === 2 ? 5.5 : 3.6, { panel, color }, done);
+  const offset = panel === 1 && !fromFactory ? presentation.greenhouseEntry : 0;
+  presentation.start('story', presentation.storyDuration(panel) - offset, { panel, color, offset, replay }, done);
 }
 
 function finish(won) {
@@ -481,14 +588,15 @@ function finish(won) {
       'Repetir nivel');
     return;
   }
-  if (score > record) {
+  const newRecord = score > record;
+  if (newRecord) {
     record = score;
     writeLocal(recordKey(), record);
   }
   const title = won ? '¡Manchita está a salvo!' : 'Se acabaron las vidas\n¡Manchita aún te espera!';
   const medals = won ? `\n${roomMedalSummary()}` : '';
   setState(won ? 'won' : 'lost',
-    `${title}\nPuntos: ${score} · Mejor combo: ${bestCombo}\nRécord local: ${record}${medals}${prizes}${challenge}`,
+    `${title}\nPuntos: ${score} · Mejor combo ×${bestCombo}\n${newRecord ? '¡Nuevo récord!' : 'Récord local'} · ${record}${medals}${prizes}${challenge}`,
     won ? 'Jugar de nuevo' : 'Reintentar');
 }
 
@@ -503,9 +611,11 @@ function toggle() {
   } else if (state === 'paused') {
     setState('playing', '', 'Pausar');
   } else {
+    const retry = state === 'lost';
     reset();
     setState('playing', '', 'Pausar');
-    if (!practice.checked && (levelIndex === 0 || levelIndex === greenhouseStart)) {
+    if (!retry && !practice.checked && practiceLevel.value === '' &&
+        (levelIndex === 0 || levelIndex === greenhouseStart)) {
       storyScene(levelIndex === greenhouseStart ? 1 : 0, () => music.setTrack(roomTrack()));
     } else roomIntro();
   }
@@ -594,6 +704,9 @@ document.querySelector('#restore').addEventListener('click', () => {
   bindingStatus.textContent = 'Teclas originales restauradas.';
 });
 const menuSections = [...guide.querySelectorAll('.menu-sections button')];
+guide.addEventListener('click', event => {
+  if (event.isTrusted && event.target.closest('.menu-sections button, #crew button')) music.select();
+});
 for (const selected of menuSections) {
   selected.addEventListener('click', () => {
     rebind = null;
@@ -610,16 +723,23 @@ for (const selected of menuSections) {
 }
 
 function openGuide() {
+  if (replaying) {
+    presentation.complete();
+    return;
+  }
   if (guide.open) return;
   clearTouch();
   if (state === 'playing') toggle();
   keys.clear();
   pressed.clear();
-  menuSections[0].click();
+  const initialTab = lan.awaitingChoice() ? document.querySelector('#network-tab') : menuSections[0];
+  initialTab.click();
   guide.showModal();
+  guide.scrollTop = 0;
 }
 document.querySelector('#open-guide').addEventListener('click', openGuide);
 guide.addEventListener('close', () => {
+  if (exitDialog.open) cancelExit();
   rebind = null;
   bindings.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
   bindingStatus.textContent = '';
@@ -628,6 +748,38 @@ guide.addEventListener('close', () => {
   if (state === 'paused') toggle();
 });
 drawBindings();
+
+for (const item of albumButtons) {
+  item.addEventListener('click', () => {
+    if (replaying || lan.inRoom() || presentation.active() || item.disabled) return;
+    replaying = true;
+    gamePage.dataset.replay = '';
+    guide.close();
+    skipScene.textContent = 'Volver';
+    storyScene(Number(item.dataset.panel), () => {
+      replaying = false;
+      delete gamePage.dataset.replay;
+      skipScene.textContent = 'Omitir';
+      guide.showModal();
+      item.focus();
+    }, true, true);
+  });
+}
+
+function canSkipScene() {
+  return replaying || state === 'playing' && !guide.open && !lan.isGuest() &&
+    (!lan.isHost() || lan.connected()) && presentation.canSkip();
+}
+
+function skipCurrentScene() {
+  if (!canSkipScene()) return;
+  skipScene.hidden = true;
+  pressed.clear();
+  bufferedEdges.fill(0);
+  clearTouch();
+  presentation.complete();
+}
+skipScene.addEventListener('click', skipCurrentScene);
 
 button.addEventListener('click', () => {
   rebind = null;
@@ -644,7 +796,21 @@ window.addEventListener('keydown', event => {
 window.addEventListener('keydown', (event) => {
   const code = event.code;
   if (guide.open) return;
+  if (replaying && (code === 'Enter' || code === 'Escape')) {
+    event.preventDefault();
+    if (!event.repeat) skipCurrentScene();
+    return;
+  }
   if ((event.ctrlKey && !code.startsWith('Control')) || event.metaKey || event.altKey) return;
+  if (code === 'Enter' && event.repeat) {
+    event.preventDefault();
+    return;
+  }
+  if (code === 'Enter' && !(event.target instanceof HTMLButtonElement) && canSkipScene()) {
+    event.preventDefault();
+    skipCurrentScene();
+    return;
+  }
   if (code === 'Escape') {
     event.preventDefault();
     if (!event.repeat) openGuide();
@@ -674,13 +840,19 @@ window.addEventListener('blur', () => {
 });
 
 const padSlots = [null, null];
-function overdriveHint(index) {
+function actionHint(index, binding, padLabel, action, touchLabel) {
   const slot = inputSlot(index);
-  if (lastDevice[slot] === 'touch') return 'Toca Sobrecarga';
+  if (lastDevice[slot] === 'touch') return touchLabel;
   const pad = lan.isGuest() ? 0 : slot;
   const label = lastDevice[slot] === 'pad' && padSlots[pad] !== null
-    ? 'RB / R1' : keyLabel(controls[slot][6]);
-  return label + ' · Activar sobrecarga';
+    ? padLabel : keyLabel(controls[slot][binding]);
+  return label + ' · ' + action;
+}
+function overdriveHint(index) {
+  return actionHint(index, 6, 'RB / R1', 'Activar sobrecarga', 'Toca Sobrecarga');
+}
+function launchHint(index) {
+  return actionHint(index, 3, 'X / □', 'Lanzar', 'Toca Disparar');
 }
 const padInputs = [{}, {}];
 const padsStatus = document.querySelector('#pads');
@@ -704,7 +876,7 @@ function pollPads() {
   let pads;
   try { pads = Array.from(navigator.getGamepads?.() ?? []).filter(pad => pad?.mapping === 'standard'); }
   catch { pads = []; }
-  let startPressed = false;
+  let startPressed = false, skipPressed = false;
   for (let i = 0; i < padSlots.length; i++) {
     if (!pads.some(pad => pad.index === padSlots[i])) padSlots[i] = null;
   }
@@ -720,6 +892,7 @@ function pollPads() {
     const down = index => Boolean(pad?.buttons[index]?.pressed);
     const jump = down(0);
     const start = down(9);
+    const skip = down(8);
     const fire = down(2) || down(7);
     const ability = down(1);
     const dash = down(4);
@@ -728,21 +901,26 @@ function pollPads() {
     const previous = padInputs[i];
     padInputs[i] = {
       left: down(14) || pad?.axes[0] < -0.35, right: down(15) || pad?.axes[0] > 0.35,
-      jump, start, fire, ability, abilityPressed: ability && !previous.ability,
+      jump, start, skip, fire, ability, abilityPressed: ability && !previous.ability,
       dash, overdrive, dashPressed: dash && !previous.dash,
       overdrivePressed: overdrive && !previous.overdrive,
       drop, dropPressed: drop && !previous.drop,
       jumpPressed: jump && !previous.jump, firePressed: fire && !previous.fire,
     };
     startPressed ||= start && !previous.start;
+    if (i === 0 || !isSolo() && !lan.inRoom()) skipPressed ||= skip && !previous.skip;
     if (inputActions.some(action => padInputs[i][action] && !previous[action])) {
       lastDevice[lan.isGuest() ? 1 : i] = 'pad';
     }
   }
   if (startPressed && !rebind && document.hasFocus()) {
-    if (guide.open) guide.close();
+    if (replaying) skipCurrentScene();
+    else if (exitDialog.open) cancelExit();
+    else if (guide.open) guide.close();
     else if (state === 'playing' || state === 'paused') openGuide();
     else toggle();
+  } else if (skipPressed && !rebind && document.hasFocus()) {
+    skipCurrentScene();
   }
 }
 
@@ -949,6 +1127,7 @@ function updatePlayer(player, dt) {
 }
 
 function updateRobot(robot, dt) {
+  if (carom.active() && robot.mode !== 'rolling') return;
   if (isBossKind(robot.kind)) {
     bosses.update(robot, dt);
     return;
@@ -1014,7 +1193,7 @@ function burst(actor, color, count, flare = false) {
 
 function popRobot(robot) {
   robot.mode = 'gone';
-  if (!robot.ammoOnly) {
+  if (!robot.ammoOnly && !carom.active()) {
     combat.dropReward(robot);
     awardPoints(robot.owner, 50);
     combat.scorePopup(robot, 50, robot.owner, 0, robot.passed);
@@ -1046,10 +1225,12 @@ function impact(roller, target) {
     };
   }
   music.effect('chainHit', roller.combo);
-  combat.checkChallenge(roller, target);
+  if (carom.active()) carom.hit(roller);
+  else combat.checkChallenge(roller, target);
 }
 
 function startRoll(robot, player, direction, chain, passed = false) {
+  if (!chain && carom.active()) carom.launched();
   robot.direction = direction;
   robot.mode = 'rolling';
   robot.timer = robot.heavy ? 2.05 : 1.8;
@@ -1143,11 +1324,15 @@ function update(dt) {
         other.vy = -175;
       } else {
         other.mode = 'gone';
-        if (!other.ammoOnly) combat.dropReward(other);
+        if (!other.ammoOnly && !carom.active()) combat.dropReward(other);
       }
     }
   }
   robots = robots.filter((robot) => robot.mode !== 'gone');
+  if (carom.active()) {
+    carom.checkResult();
+    return;
+  }
   for (const player of activePlayers) {
     if (player.shield > 0 || player.dash > 0) continue;
     if (terrain.hitPlayer(player) || combat.hitPlayer(player) ||
@@ -1187,11 +1372,12 @@ function completeLevel() {
   if (nextIndex === levels.length) {
     storyScene(2, () => finish(true));
   } else if (nextIndex === greenhouseStart) {
-    storyScene(1, nextRoom);
+    storyScene(1, nextRoom, true);
   } else {
     music.setTrack('silence');
     music.effect('roomClear');
-    presentation.start('room', 1.05, { name: levels[nextIndex].name, color: '#85f4ed' }, nextRoom);
+    const guardian = { furnace: 'piston', terraces: 'dona' }[levels[nextIndex].id];
+    presentation.start('room', 1.05, { name: levels[nextIndex].name, guardian, color: '#85f4ed' }, nextRoom);
   }
 }
 
@@ -1201,11 +1387,15 @@ practiceLevel.replaceChildren(new Option('Primero de la etapa', ''), ...stages.m
   group.label = stage.name;
   for (let i = stage.start; i < stage.end; i++) {
     const level = levels[i];
-    const type = level.boss ? 'Boss Stage · ' : level.ascent ? 'Ascenso · ' : '';
+    const type = level.boss ? 'Jefe · ' : level.ascent ? 'Ascenso · ' : '';
     group.append(new Option(type + level.name, i));
   }
   return group;
 }));
+const masterGroup = document.createElement('optgroup');
+masterGroup.label = 'Jugadas de maestro · Práctica';
+for (const drill of carom.drills) masterGroup.append(new Option(drill.number + ' · ' + drill.title, drill.id));
+practiceLevel.append(masterGroup);
 refreshStageLock();
 preparePractice();
 lan.init();
@@ -1222,9 +1412,11 @@ function simulateFrame(dt) {
   }
   while (accumulator + 1e-9 >= physicsStep && state === 'playing') {
     accumulator -= physicsStep;
-    clock += physicsStep;
     if (presentation.active()) presentation.step(physicsStep);
-    else update(physicsStep);
+    else {
+      clock += physicsStep;
+      update(physicsStep);
+    }
     bufferedEdges.fill(0);
     pressed.clear();
     touchEdges = 0;
@@ -1238,12 +1430,16 @@ function frame(time) {
   const dt = lastTime ? (time - lastTime) / 1000 : physicsStep;
   lastTime = time;
   pollPads();
-  if (state === 'playing' && !lan.isGuest()) simulateFrame(dt);
+  if (replaying) presentation.step(Math.min(dt, 0.1));
+  else if (state === 'playing' && !lan.isGuest()) simulateFrame(dt);
   lan.tick(time);
+  presentation.syncSubtitle();
+  const showSkip = canSkipScene();
+  if (skipScene.hidden === showSkip) skipScene.hidden = !showSkip;
   music.tick();
   touchEdges = 0;
   pressed.clear();
-  const interval = state === 'playing' ? (lightGraphics.checked ? 1000 / 30 : 0) : 100;
+  const interval = state === 'playing' || replaying ? (lightGraphics.checked ? 1000 / 30 : 0) : 100;
   if (drawInterval !== interval) {
     drawInterval = interval;
     nextDraw = time;

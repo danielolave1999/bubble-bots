@@ -18,6 +18,7 @@
   <script src="src/bosses.js" defer></script>
   <script src="src/prizes.js" defer></script>
   <script src="src/combat.js" defer></script>
+  <script src="src/carom.js" defer></script>
   <script src="src/presentation.js" defer></script>
   <script src="src/scenery.js" defer></script>
   <script src="src/render.js" defer></script>
@@ -37,12 +38,20 @@
     </header>
     <section class="arena" aria-label="Partida">
       <canvas id="game" width="1280" height="648" aria-label="Fábrica de Bubble Bots"></canvas>
+      <button type="button" id="skip-scene" hidden aria-keyshortcuts="Enter">Omitir</button>
       <div id="round-panel">
+        <span class="dog-badge" id="result-dog" hidden aria-hidden="true"></span>
         <div id="status" role="status">Pulsa Empezar o Enter</div>
       </div>
       <dialog id="guide" aria-labelledby="guide-title">
         <div class="guide-heading">
-          <h2 id="guide-title">Menú de juego</h2>
+          <div class="guide-mission">
+            <span class="dog-badge" aria-hidden="true"></span>
+            <div>
+              <h2 id="guide-title">Menú de juego</h2>
+              <span id="guide-mission">Rescata a Manchita</span>
+            </div>
+          </div>
           <form method="dialog"><button id="close-guide" type="submit" autofocus>Volver</button></form>
         </div>
         <nav class="menu-sections" aria-label="Secciones del menú">
@@ -51,19 +60,39 @@
           <button type="button" aria-pressed="false" aria-controls="menu-audio">Sonido</button>
           <button type="button" aria-pressed="false" aria-controls="menu-controls">Controles</button>
           <button type="button" aria-pressed="false" aria-controls="menu-medals">Medallas</button>
+          <button id="network-tab" type="button" aria-pressed="false" aria-controls="menu-network">Red</button>
         </nav>
         <section id="menu-game" aria-label="Partida">
           <div id="paused-settings" hidden>
-            <p>Para cambiar jugadores, etapa, vidas, práctica o nivel inicial, termina la partida actual.</p>
+            <p>Tu equipo y la sala quedan fijos hasta terminar la partida.</p>
             <button id="end-round" type="button">Abandonar partida…</button>
           </div>
-          <label class="play-mode">Jugadores
+          <label class="play-mode" hidden>Jugadores
             <select id="play-mode">
               <option value="coop">Daniel y Daniela · Dos jugadores</option>
               <option value="solo-1">Daniel · En solitario</option>
               <option value="solo-2">Daniela · En solitario</option>
             </select>
           </label>
+          <div id="crew" role="group" aria-label="Jugadores">
+            <button type="button" data-mode="solo-1">
+              <span class="tech daniel" aria-hidden="true"></span>
+              <span>Daniel<small>En solitario</small></span>
+            </button>
+            <button type="button" data-mode="coop">
+              <span class="duo" aria-hidden="true"><span class="tech daniel"></span><span class="tech daniela"></span></span>
+              <span>En equipo<small>Dos jugadores</small></span>
+            </button>
+            <button type="button" data-mode="solo-2">
+              <span class="tech daniela" aria-hidden="true"></span>
+              <span>Daniela<small>En solitario</small></span>
+            </button>
+          </div>
+          <div id="route" aria-live="polite">
+            <div id="route-place"></div>
+            <strong id="route-name"></strong>
+            <div id="route-steps" aria-hidden="true"></div>
+          </div>
           <div class="practice-controls">
             <label id="practice-picker">Nivel inicial <select id="practice-level"></select></label>
             <label><input id="practice" type="checkbox"> Modo práctica</label>
@@ -75,7 +104,7 @@
               <option value="greenhouse" disabled>Etapa 2 · Invernadero desbordado</option>
             </select>
           </label>
-          <p id="stage-lock">Completa Fábrica en campaña para empezar una campaña en Invernadero.</p>
+          <p id="stage-lock">Completa la Fábrica en campaña para empezar en el Invernadero.</p>
           <label class="play-mode">Vidas por jugador
             <select id="starting-lives">
               <option value="3">3 vidas</option>
@@ -88,8 +117,15 @@
           </label>
           <p>Se aplica al empezar o repetir una partida. En red, el anfitrión elige para ambos.</p>
           <label><input id="light-graphics" type="checkbox"> Gráficos ligeros · 30 FPS</label>
+        </section>
+        <section id="menu-network" aria-label="Red" hidden>
           <fieldset class="lan-panel">
-            <legend>Dos PC en red local</legend>
+            <legend>Rescate en red local</legend>
+            <div class="lan-crew" aria-hidden="true">
+              <span class="tech daniel"></span>J1
+              <span class="lan-link"></span>
+              J2<span class="tech daniela"></span>
+            </div>
             <p id="lan-status" role="status">Para jugar desde dos PC, abre «Jugar en red.cmd».</p>
             <div id="lan-controls" hidden>
               <button id="lan-create" type="button">Crear sala</button>
@@ -106,6 +142,18 @@
           </fieldset>
         </section>
         <section id="menu-manual" aria-label="Manual" hidden>
+        <details id="album">
+          <summary>Álbum de Manchita y créditos</summary>
+          <p>Repite las escenas sin cambiar tu partida. La última revela el desenlace.</p>
+          <div class="actions">
+            <button type="button" data-panel="0">El taller</button>
+            <button type="button" data-panel="1">La puerta</button>
+            <button type="button" data-panel="2">El rescate</button>
+          </div>
+          <p id="album-lock" hidden>Para ver las escenas, vuelve a la portada fuera de una sala de red.</p>
+          <h3>Créditos</h3>
+          <p>Con Daniel, Daniela y Manchita. Letra Pixelify Sans de Stefie Justprince. Efectos gráficos con Three.js. Música y efectos sintetizados en el juego.</p>
+        </details>
         <h3>Combos</h3>
         <p id="guide-stats"></p>
         <p><strong>Botín y premios.</strong> Los enemigos sueltan donas, batidos, tostadas y trofeos que suman puntos al recogerlos. Al limpiar la sala tienes siete segundos para juntar los premios grandes. La partida avanza al recogerlos todos o al terminar la cuenta. Los jefes dejan un premio adicional.</p>
@@ -161,6 +209,7 @@
         </section>
         <section id="menu-medals" aria-label="Medallas" hidden>
           <p id="medal-mode"></p>
+          <div id="medal-progress"></div>
           <p id="legacy-records"></p>
           <div class="medal-table">
             <table>
@@ -171,7 +220,16 @@
           <p>✓ indica una medalla. Se guardan el mejor tiempo, la mejor cadena y el reto cumplido por sala en partidas normales.</p>
         </section>
       </dialog>
+      <dialog id="confirm-exit" aria-labelledby="exit-title" aria-describedby="exit-detail">
+        <h2 id="exit-title">¿Abandonar la partida?</h2>
+        <p id="exit-detail"></p>
+        <div class="actions">
+          <button type="button" id="exit-cancel" autofocus>Cancelar</button>
+          <button type="button" id="exit-accept">Abandonar</button>
+        </div>
+      </dialog>
     </section>
+    <div id="subtitle" role="status" aria-atomic="true"></div>
     <div id="touch-controls" aria-label="Controles táctiles">
       <div>
         <button type="button" data-action="left" aria-label="Izquierda">←</button>

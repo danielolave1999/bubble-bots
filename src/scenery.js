@@ -268,5 +268,6 @@ const scenery = (() => {
     for (const platform of visible) drawPlatform(platform, material, tile, Boolean(room.stage));
   }
 
-  return { drawBackground, drawPlatforms, accent: room => looks[room.id].accent };
+  return { drawBackground, drawPlatforms, accent: room => looks[room.id].accent,
+    backdrop: room => backgrounds[looks[room.id].background] };
 })();

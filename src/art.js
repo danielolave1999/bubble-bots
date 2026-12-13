@@ -91,7 +91,7 @@ const botsArt = (() => {
     const arcade = ready(images.arcadeTechnicians);
     const image = arcade ? images.arcadeTechnicians : images.technicians;
     if (!ready(image)) return false;
-    const cheering = arcade && combat.bonusActive();
+    const cheering = arcade && (actor.celebrating ?? combat.bonusActive());
     const frame = actor.firing > 0 ? 3 : !actor.grounded ? 2 : actor.vx ? 1 : cheering ? 4 : 0;
     const poses = (arcade ? arcadeFrames : technicianFrames)[actor.i];
     const source = poses[frame];
