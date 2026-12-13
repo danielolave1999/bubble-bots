@@ -1,10 +1,10 @@
 # Bubble Bots · Plan de parches y bitácora
 
-**Último hito** · P37 · Referencia local superada
+**Último hito** · MOB12a · Referencia local superada
 
-**Siguiente** · Jugar la campaña refinada y completar las pruebas físicas de arte, controles y LAN.
+**Siguiente** · U01 y validación física móvil. P27 pendiente de prueba de aprendizaje.
 
-**Jugabilidad** · P28–P37 implementados en local. [Resultados y comparativas](docs/arcade/REVISION.md). P27 sigue pendiente de la prueba de aprendizaje de fase 6.
+**Jugabilidad** · P28–P37 respaldados en GitHub. [Arcade Impact local](docs/arcade/IMPACTO.md). [Resultados y comparativas](docs/arcade/REVISION.md). P27 sigue pendiente de la prueba de aprendizaje de fase 6.
 
 **Respaldo anterior a P22** · [GitHub · 84ef913](https://github.com/danielolave1999/bubble-bots/commit/84ef9135acc95652c9a003a7608433fc2073d411). V01 y V02, 44 archivos comprobados.
 
@@ -145,6 +145,33 @@ Secuencia aprobada. [Respaldo previo · a908c41](https://github.com/danielolave1
 | A14 | Por validar | Revisar la lectura de las demás pantallas. |
 | P37 | Por validar | Comparar el balance conjunto y documentar pendientes. |
 
+## Arcade Impact · 13 de diciembre de 2026
+
+[Base 6f92760](https://github.com/danielolave1999/bubble-bots/commit/6f9276029daea24453bad2509377d2f109f7efd3) · 149 archivos verificados. Se conservan las pruebas físicas y de aprendizaje pendientes.
+
+| Parche | Estado | Objetivo |
+|---|---|---|
+| P38 | Por validar | Frenesí y referencia local |
+| P39 | Por validar | Pistón Chueco |
+| P40 | Por validar | Doña Espora |
+| P41 | Por validar | Duelos y balance |
+| A15 | Por validar | Prioridades de avisos |
+| A16 | Por validar | Vida sobre el técnico |
+| A17 | Por validar | Sonido de vida |
+| A18 | Por validar | Sobrecarga disponible |
+| A19 | Por validar | Iconos del HUD |
+| A20 | Por validar | Mensajes centrales |
+| A21 | Por validar | BONUS |
+| A22 | Por validar | Modo Frenesí |
+| A23 | Por validar | Indicadores de combate |
+| A24 | Por validar | Premios flotantes |
+| A25 | Por validar | Resultados |
+| P42 | Por validar | Revisión integral |
+
+## Experiencia móvil y expansión
+
+Primera entrega · MOB01–12, opción A. Verificar en teléfono antes de ajustar ergonomía. Después U01 y U05 (arquitectura y progreso), M01–04 (Manchita), E01–04 y M05 (muestra del bosque), M06/M08/M09 (protección y cooperativo), U02–04 y U06 (selección). MOB13–21 cubre ajustes, editor, zurdos, vibración, mando, escenas, rendimiento, instalación y validación. M07/M10 y E05–10 quedan para después de probar la muestra.
+
 ## Repetir la prueba local
 
 Ejecutar `node tests/referencia.cjs` desde la raíz con Node 22 y Chrome o Edge. En este PC también funciona `& "$env:TEMP\bubble-bots-node.exe" tests/referencia.cjs` en PowerShell. Usa un perfil temporal. El guion simula el tiempo y las entradas en el navegador y comprueba el menú. Desde P02 exige que la pausa conserve la partida. La prueba LAN se realiza por separado.
@@ -219,3 +246,35 @@ Ejecutar `node tests/referencia.cjs` desde la raíz con Node 22 y Chrome o Edge.
 | 2026-12-13 | A13 | Nueve lecciones con sprites, controles y accesos a Jugadas de maestro desde portada. Detalles y álbum conservados. | A14 |
 | 2026-12-13 | A14 | Victoria en vertical con espacio propio, salto del manual reencuadrado y aviso de vida conservado al cambiar de sala. | P37 |
 | 2026-12-13 | P37 | 36 escenarios antes y después, 12 duelos aislados, Chrome y dos perfiles LAN locales. [Comparativas](docs/arcade/REVISION.md). | Campaña jugada y validación física |
+| 2026-12-13 | P38 | 14 y 20 de resistencia, pérdida a los 2 s. Sin ataques en seis duelos con disparo sostenido. Frenesí a los 48 s. | P39 |
+| 2026-12-13 | P39 | Guardia de 0,65 s, ondas y embestida alterna limitada a la pasarela. Captura completa interrumpe. | P40 |
+| 2026-12-13 | P40 | Abanico, retirada y nube interceptable con aviso de 0,94 s. Resistencia de 20 intacta. | P41 |
+| 2026-12-13 | P41 | Pistón evita caminar hacia un jugador a menos de 74 px. Los ataques mantienen su aviso. | A15 |
+| 2026-12-13 | A15 | Aviso global con prioridad, caducidad y réplica en el estado LAN. | A16 |
+| 2026-12-13 | A16 | Corazón y cantidad sobre el destinatario durante 1,45 s con ajuste de bordes. | A17 |
+| 2026-12-13 | A17 | Variante de cinco notas para el mismo evento oneUp. Pendiente comparar por escucha. | A18 |
+| 2026-12-13 | A18 | Una señal al alcanzar 100 de energía y botón local persistente. | A19 |
+| 2026-12-13 | A19 | Vidas con corazón, energía con rayo e impulso con flechas y recarga. | A20 |
+| 2026-12-13 | A20 | Avisos centrales con las letras de victoria. Se desplazan si hay jugadores en la franja. | A21 |
+| 2026-12-13 | A21 | BONUS dorado, tiempo y premios. Se conservan los siete segundos y la victoria previa del jefe. | A22 |
+| 2026-12-13 | A22 | Frenesí a los 48 s. Aviso único, proyectiles naranjas y marcas por tipo. | A23 |
+| 2026-12-13 | A23 | Contador de rivales y total compartido, barra de captura ampliada y señal de recuperación. | A24 |
+| 2026-12-13 | A24 | Premios cercanos agrupados por técnico y límite de 12 números. Altura corregida en ascensos. | A25 |
+| 2026-12-13 | A25 | Total animado y resumen de derrota con retrato y reto. Premios reservados a victorias. | P42 |
+| 2026-12-13 | P42 | Prueba local de avisos, conservación del reloj y seis duelos. [Resultados](docs/arcade/IMPACTO.md). | Validar Arcade Impact jugando |
+| 2026-12-13 | P42a | Guía y pruebas usan el umbral real de 25 s. P13 compara los últimos diez segundos de dos minutos para incluir los refuerzos tardíos. Sin cambios en combate. | MOB01 |
+| 2026-12-13 | MOB01 | Cabecera, fila táctil y límite de ancho reducen 844 × 390 a 529 × 268. Mantener la cámara de 1280 × 648. | MOB02 |
+| 2026-12-13 | MOB02 | Elegida A entre tres propuestas. Flechas y descenso a la izquierda, arco de cinco acciones a la derecha. | MOB03 |
+| 2026-12-13 | MOB03 | Modo inmersivo durante partida horizontal con puntero táctil. | MOB04 |
+| 2026-12-13 | MOB04 | Escenario contenido sin recortes, con márgenes seguros y cabecera flotante. | MOB05 |
+| 2026-12-13 | MOB05 | Superposición al 58 % en reposo. El espacio libre deja pasar los toques. | MOB06 |
+| 2026-12-13 | MOB06 | Nueve iconos de 7 × 7 píxeles con etiquetas accesibles. | MOB07 |
+| 2026-12-13 | MOB07 | Triángulo de movimiento y arco derecho, con disparo y salto mayores. | MOB08 |
+| 2026-12-13 | MOB08 | Captura por dedo, desplazamiento entre flechas y limpieza de acciones al cancelar, rotar, perder foco o entrar en escena. | MOB09 |
+| 2026-12-13 | MOB09 | HUD horizontal con nombre breve de sala, contadores ampliados y espacio para los controles superiores. | MOB10 |
+| 2026-12-13 | MOB10 | Pausa mediante el menú existente y LAN compacta por jugador. El invitado abre el menú sin detener al anfitrión. | MOB11 |
+| 2026-12-13 | MOB11 | Recarga de disparo, impulso y habilidad. Borde dorado al poder lanzar o activar Sobrecarga. | MOB12 |
+| 2026-12-13 | MOB12 | Escala por lado corto y ancho disponible. En vertical se conservan botones de texto y se sugiere girar. | MOB13 |
+| 2026-12-13 | MOB03–12 | Referencia de escritorio superada tras adaptar la interfaz táctil. | Validación física y U01 |
+| 2026-12-13 | MOB12a | Pantalla completa disponible en Partida si el navegador la admite. Referencia con cancelación táctil, toques compartidos y puntuación de refuerzos. | U01 y validación física móvil |
+| 2026-12-13 | MOB12 · Validación | [Capturas y medidas](docs/arcade/MOVIL.md). Chrome emulado en siete tamaños, rotación, cuatro dedos, pausa y LAN con dos perfiles locales. | Teléfonos físicos y U01 |

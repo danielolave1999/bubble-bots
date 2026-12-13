@@ -37,6 +37,7 @@ const lan = (() => {
     local.hidden = Boolean(session || localSelected);
     local.disabled = Boolean(operation);
     indicator.hidden = !session;
+    indicator.dataset.short = connected() ? 'LAN ' + (isGuest() ? 'J2' : 'J1') : 'LAN …';
     if (session) indicator.textContent = `Red local · ${isGuest() ? 'J2' : 'J1'} · ${session.code}`;
   }
 

@@ -403,28 +403,36 @@ const presentation = (() => {
     ctx.restore();
   }
 
-  function drawVictory(age) {
-    const label = '¡ETAPA SUPERADA!';
-    const colors = ['#ffdf6b', '#fa8caf', '#8af2e2', '#bcaaff'];
+  function drawVictory(age, notice) {
+    const label = notice?.text ?? '¡ETAPA SUPERADA!';
+    const colors = notice ? [notice.color, '#fff095'] : ['#ffdf6b', '#fa8caf', '#8af2e2', '#bcaaff'];
+    const quiet = reduceMotion.matches || lightGraphics.checked;
+    const crowded = players.some(p => p.lives && Math.abs(p.x-width/2)<265 && Math.abs(p.y-ascent.top()-145)<84)
+      || robots.some(r => r.mode === 'walking' && Math.abs(r.x-width/2)<270 && Math.abs(r.y-ascent.top()-145)<94);
     const spacing = 29;
     const left = width / 2 - (label.length - 1) * spacing / 2;
     ctx.save();
-    ctx.globalAlpha = Math.min(1, (1.85 - age) * 3.5);
+    if (crowded) {
+      ctx.translate(width/2, 88);
+      ctx.scale(.62,.62);
+      ctx.translate(-width/2,-148);
+    }
+    ctx.globalAlpha = Math.min(1, (notice ? notice.until-clock : 1.85-age)*5);
     ctx.font = arcadeFont(43);
     ctx.textAlign = 'center';
     ctx.lineJoin = 'bevel';
     ctx.lineWidth = 7;
     ctx.strokeStyle = '#19122d';
     for (const [i, glyph] of [...label].entries()) {
-      const lift = !reduceMotion.matches ? Math.sin(age * 9 - i * 0.49) * Math.max(3, 11 - age * 6) : 0;
+      const lift = !quiet ? Math.sin(age * 9 - i * 0.49) * Math.max(3, 11 - age * 6) : 0;
       const x = left + i * spacing;
       const y = 148 + lift;
       ctx.strokeText(glyph, x, y);
       ctx.fillStyle = colors[i % colors.length];
       ctx.fillText(glyph, x, y - 1);
     }
-    if (!reduceMotion.matches) {
-      for (let i = 0; i < 44; i++) {
+    if (!quiet) {
+      for (let i = 0; i < (notice ? 16 : 44); i++) {
         const side = i % 2 ? -1 : 1;
         const x = width / 2 + side * (210 + i * 2.9 + age * (17 + i % 7));
         const y = 91 + ((i * 19 + age * (55 + i % 13)) % 122);

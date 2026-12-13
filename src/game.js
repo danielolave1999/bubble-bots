@@ -28,25 +28,69 @@ const touchPointers = new Map();
 const lastDevice = ['keyboard', 'keyboard'];
 let touchEdges = 0;
 const touchControls = document.querySelector('#touch-controls');
+const touchLayout = matchMedia('(pointer: coarse) and (orientation: landscape)');
+const touchButtons = Object.fromEntries([...touchControls.querySelectorAll('button')]
+  .map(key => [key.dataset.action, key]));
+const touchIcons = {
+  left:[8,24,63,127,63,24,8], right:[8,12,126,127,126,12,8], drop:[8,8,73,107,62,28,8],
+  jump:[8,28,62,107,8,8,62], fire:[28,34,81,81,65,34,28], dash:[72,36,18,9,18,36,72],
+  overdrive:[6,12,24,62,12,24,16], ability:[8,28,42,93,42,28,8], pause:[54,54,54,54,54,54,54],
+};
+for (const [action, key] of Object.entries({...touchButtons, pause: document.querySelector('#open-guide')})) {
+  const icon = document.createElement('canvas');
+  icon.width = icon.height = 7;
+  icon.className = 'touch-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  const ink = icon.getContext('2d');
+  ink.fillStyle = {fire:'#70ffdc', dash:'#70ffdc', ability:'#ff96c8', overdrive:'#ffdc72'}[action] || '#e4efff';
+  touchIcons[action].forEach((bits, y) => {
+    for (let x = 0; x < 7; x++) if (bits & (64 >> x)) ink.fillRect(x, y, 1, 1);
+  });
+  key.append(icon);
+}
+const directions = inputBits.left | inputBits.right | inputBits.drop;
+function holdTouch(id, bit, cancel = false) {
+  const previous = touchPointers.get(id);
+  if (previous === bit) return;
+  if (bit === undefined) touchPointers.delete(id);
+  else touchPointers.set(id, bit);
+  let held = 0;
+  for (const value of touchPointers.values()) held |= value;
+  if (cancel && previous && !(held & previous)) {
+    touchEdges &= ~previous;
+    bufferedEdges[lan.isGuest() ? 1 : 0] &= ~previous;
+  }
+  if (bit) touchEdges |= bit;
+  for (const action of inputActions) {
+    touchButtons[action].toggleAttribute('data-held', !!(held & inputBits[action]));
+  }
+}
 touchControls.addEventListener('pointerdown', event => {
-  const button = event.target.closest('[data-action]');
-  if (!button || state !== 'playing' || guide.open) return;
+  const key = event.target.closest('[data-action]');
+  if (!key || state !== 'playing' || guide.open || presentation.active()) return;
   event.preventDefault();
-  button.setPointerCapture(event.pointerId);
-  const bit = inputBits[button.dataset.action];
+  key.setPointerCapture(event.pointerId);
   lastDevice[lan.isGuest() ? 1 : 0] = 'touch';
-  touchPointers.set(event.pointerId, bit);
-  touchEdges |= bit;
+  holdTouch(event.pointerId, inputBits[key.dataset.action]);
+});
+touchControls.addEventListener('pointermove', event => {
+  const bit = touchPointers.get(event.pointerId);
+  if (bit === undefined || (bit && !(bit & directions))) return;
+  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-action]');
+  // El cero mantiene la captura al pasar por el espacio entre flechas.
+  holdTouch(event.pointerId, inputBits[target?.dataset.action] & directions, true);
 });
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-  touchControls.addEventListener(type, event => touchPointers.delete(event.pointerId));
+  touchControls.addEventListener(type, event => holdTouch(event.pointerId, undefined, type !== 'pointerup'));
 }
 function clearTouch() {
-  touchPointers.clear();
+  for (const id of touchPointers.keys()) holdTouch(id, undefined, true);
   touchEdges = 0;
 }
+touchLayout.addEventListener('change', clearTouch);
 window.addEventListener('blur', clearTouch);
 document.addEventListener('visibilitychange', clearTouch);
+document.querySelector('#pressure-at').textContent = combat.highPressureAt;
 const levels = combat.levels;
 const greenhouseStart = levels.findIndex(level => level.stage === 'greenhouse');
 const stages = [
@@ -621,7 +665,10 @@ function finish(won) {
       total: score, best: bestCombo, mark: record, fresh: newRecord,
       metrics: combat.roomMetrics(), bonus: combat.view().bonus?.points ?? 0,
       objective: combat.challengeStatus().split(' · ').slice(1).join(' · ')
-    } : null);
+    } : {
+      lost:true, total:score, best:bestCombo, mark:record, fresh:newRecord,
+      metrics:combat.roomMetrics(), bonus:0, objective:combat.challengeStatus()
+    });
 }
 
 function toggle() {
@@ -759,11 +806,13 @@ function openGuide() {
   pressed.clear();
   const initialTab = lan.awaitingChoice() ? document.querySelector('#network-tab') : menuSections[0];
   initialTab.click();
+  if (touchLayout.matches && !fullscreen.hidden) document.querySelector('#menu-game').prepend(fullscreen);
   guide.showModal();
   guide.scrollTop = 0;
 }
 document.querySelector('#open-guide').addEventListener('click', openGuide);
 guide.addEventListener('close', () => {
+  if (guide.contains(fullscreen)) headerActions.insertBefore(fullscreen, document.querySelector('#open-guide'));
   if (exitDialog.open) cancelExit();
   rebind = null;
   bindings.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
@@ -1418,6 +1467,7 @@ function update(dt) {
       music.effect('damage');
       if (player.lives === 0) {
         player.dashTrail = null;
+        player.readyUntil = player.lifeFlash = 0;
         combat.startRescue(player);
       }
     }
@@ -1501,6 +1551,28 @@ function simulateFrame(dt) {
   }
 }
 
+// La recarga observada incluye las variantes de Daniela y de Sobrecarga.
+function showRecharge(key, remaining) {
+  if (!remaining && !key.hasAttribute('data-charging')) return;
+  key.toggleAttribute('data-charging', remaining > 0);
+  key.peak = remaining > 0 ? Math.max(key.peak || 0, remaining) : 0;
+  const progress = key.peak ? Math.round(32 * (1 - remaining / key.peak)) : 32;
+  if (progress === key.progress) return;
+  key.progress = progress;
+  key.style.setProperty('--progress', progress / 32 + 'turn');
+}
+
+function syncTouchHud() {
+  if (!touchLayout.matches || state !== 'playing' || gamePage.hasAttribute('data-scene')) return;
+  const player = players[lan.isGuest() || !joinsRound(0) ? 1 : 0];
+  if (!player) return;
+  showRecharge(touchButtons.dash, player.dashCooldown);
+  showRecharge(touchButtons.ability, player.ability);
+  showRecharge(touchButtons.fire, player.cooldown);
+  touchButtons.fire.toggleAttribute('data-ready', !!combat.nearbyBubble(player));
+  touchButtons.overdrive.toggleAttribute('data-ready', player.energy >= 100 || player.overdrive > 0);
+}
+
 function frame(time) {
   const dt = lastTime ? (time - lastTime) / 1000 : physicsStep;
   lastTime = time;
@@ -1508,6 +1580,10 @@ function frame(time) {
   if (replaying) presentation.step(Math.min(dt, 0.1));
   else if (state === 'playing' && !lan.isGuest()) simulateFrame(dt);
   lan.tick(time);
+  const scene = presentation.active();
+  if (scene && touchPointers.size) clearTouch();
+  gamePage.toggleAttribute('data-scene', !!scene);
+  syncTouchHud();
   presentation.syncSubtitle();
   const showSkip = canSkipScene();
   if (skipScene.hidden === showSkip) skipScene.hidden = !showSkip;

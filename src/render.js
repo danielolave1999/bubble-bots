@@ -446,7 +446,41 @@ function arcadeFont(size) {
   return `700 ${size}px "Pixelify Sans", monospace`;
 }
 
+function pixelIcon(rows,x,y,color,scale=2) {
+  for (let j=0; j<rows.length; j++) for(let k=0;k<7;k++) {
+    if(rows[j] & (64 >> k)) rect(color, Math.round(x+k*scale), Math.round(y+j*scale), scale, scale);
+  }
+}
+const lifeHeart = [54,127,127,62,28,8];
+
+function personalNote(player,text,icon,color,left) {
+  const still = reduceMotion.matches || lightGraphics.checked;
+  const x = Math.max(75,Math.min(width-75,player.x+player.w/2));
+  const y = player.y-ascent.top();
+  const other = players[1-player.i];
+  const paired = player.i && other.lives && Math.abs(player.x-other.x)<155 && Math.abs(y-(other.y-ascent.top()))<85;
+  const anchor = y < 170 ? y+79 : y-56;
+  const shift = paired ? (anchor < 190 ? 44 : -44) : 0;
+  ctx.save();
+  ctx.translate(Math.round(x),Math.round(Math.max(108,Math.min(height-27,anchor+shift+(still?0:left*12)))));
+  ctx.globalAlpha = still ? 1 : Math.min(1,left*6);
+  rect('#130f29e8',-62,-19,124,37);
+  rect(playerColors[player.i],-60,16,120,3);
+  pixelIcon(icon,-53,-10,color,3);
+  ctx.textAlign='center';
+  ctx.fillStyle='#ffdf79';
+  ctx.font=arcadeFont(25);
+  ctx.fillText(text,12,8,81);
+  if (!still) for(const side of [-1,1]) {
+    const dx=side*67, dy=Math.round(Math.sin(left*6)*9);
+    rect('#fff2b4',dx-4,dy,11,3);
+    rect('#fff2b4',dx,dy-4,3,11);
+  }
+  ctx.restore();
+}
+
 function drawHud() {
+  const mobile = touchLayout.matches && state === 'playing';
   const room = levels[levelIndex];
   const accent = scenery.accent(room);
   const hudShade = ctx.createLinearGradient(0, 0, 0, 86);
@@ -459,14 +493,20 @@ function drawHud() {
   rect(accent, width - 32, 0, 32, 3);
   for (const player of players) {
     if (!joinsRound(player.i)) continue;
+    ctx.save();
+    if (mobile) ctx.translate(player.i ? -96 : 96, 0);
     drawPilotBadge(player);
     ctx.textAlign = player.i ? 'right' : 'left';
-    ctx.font = arcadeFont(18);
+    ctx.font = arcadeFont(mobile ? 22 : 18);
     ctx.fillStyle = playerColors[player.i];
-    const lives = player.lives === Infinity ? 'Vidas ∞' : player.lives === 1 ? '1 vida' : `${player.lives} vidas`;
+    const lives = player.lives === Infinity ? '∞' : String(player.lives);
     const name = isSolo() ? playerNames[player.i] : `J${player.i + 1} ${playerNames[player.i]}`;
     const x = player.i ? width - 72 : 72;
-    ctx.fillText(`${name} · ${lives}`, x, 21);
+    ctx.fillText(name, x, 21);
+    const edge = x + (player.i ? -1 : 1) * (ctx.measureText(name).width+10);
+    pixelIcon(lifeHeart,player.i ? edge-14 : edge,9,'#ff7795');
+    ctx.fillStyle = player.lifeFlash>0 ? '#ffdb74' : '#fff4d6';
+    ctx.fillText(lives, edge+(player.i?-20:20),21);
     ctx.font = arcadeFont(31);
     ctx.lineWidth = 5;
     ctx.lineJoin = 'round';
@@ -475,19 +515,12 @@ function drawHud() {
     const points = String(player.points).padStart(6, '0');
     ctx.strokeText(points, x, 49);
     ctx.fillText(points, x, 49);
-    if (player.lifeFlash > 0) {
-      ctx.save();
-      ctx.translate(player.i ? width - 330 : 210, reduceMotion.matches ? 44 : 38 + player.lifeFlash * 5);
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#ffdf79';
-      ctx.font = arcadeFont(22);
-      const label = player.lifeCount > 1 ? '+' + player.lifeCount + ' UP!' : '1-UP!';
-      ctx.strokeText(label, 26, 0);
-      ctx.fillText(label, 26, 0);
-      ['0110110','1111111','1111111','0111110','0011100','0001000'].forEach((row, j) => {
-        for (let k = 0; k < row.length; k++) if (row[k] === '1') rect('#ff739c', k*3, j*3-16, 3, 3);
-      });
-      ctx.restore();
+    ctx.restore();
+    if (state === 'playing' && player.lives && player.lifeFlash>0) {
+      const label=player.lifeCount>1 ? '+'+player.lifeCount+' UP!' : '1-UP!';
+      personalNote(player,label,lifeHeart,'#ff739c',player.lifeFlash);
+    } else if (state === 'playing' && player.lives && player.energy===100 && player.readyUntil>clock) {
+      personalNote(player,'¡LISTA!',[6,12,24,62,12,24,16],playerColors[player.i],player.readyUntil-clock);
     }
   }
   ctx.textAlign = 'center';
@@ -500,9 +533,9 @@ function drawHud() {
   const stage = stageOf(levelIndex);
   const boss = robots.find(actor => isBossKind(actor.kind));
   const heading = `${stage.name} · ${levelIndex - stage.start + 1}/${stage.end - stage.start} · ${room.name}`;
-  ctx.fillText(heading, width / 2, 21);
+  ctx.fillText(mobile ? room.name.toUpperCase() : heading, width / 2, 21, mobile ? 560 : width);
   const roomOffset = Math.ceil(ctx.measureText(heading).width / 2) + 15;
-  for (let i = stage.start; i < stage.end; i++) {
+  for (let i = stage.start; !mobile && i < stage.end; i++) {
     const selected = i === levelIndex;
     const x = width / 2 + roomOffset + (i - stage.start) * 11;
     rect(selected ? '#fff6dd' : i < levelIndex ? accent : '#565674', x, selected ? 9 : 12, 8, selected ? 11 : 5);
@@ -521,17 +554,32 @@ function drawHud() {
       rect(i < boss.hp ? color : '#594467', barX + i * 40, 36, 35, 10);
       if (i < boss.hp) rect('#fff0e6', barX + i * 40, 36, 35, 2);
     }
+  } else if (combat.bonusActive()) {
+    const {left,points} = combat.bonusInfo();
+    const tint = left<=2 ? '#ff937a' : '#ffde82';
+    pixelIcon([28,42,73,77,65,34,28],width/2-139,31,tint);
+    pixelIcon([34,20,127,73,127,73,127],width/2+31,31,'#ffde82');
+    ctx.font=arcadeFont(22);
+    ctx.fillStyle=tint;
+    ctx.fillText(Math.ceil(left)+' s',width/2-94,46);
+    ctx.fillStyle='#ffde82';
+    ctx.fillText('BONUS',width/2-17,46);
+    ctx.fillText('+'+points,width/2+93,46);
   } else {
-    ctx.font = '600 16px system-ui';
-    ctx.fillStyle = '#e0e6fc';
-    const objective = combat.comboLabel();
-    const opponents = levelIndex >= greenhouseStart ? 'criaturas' : 'robots';
     const route = ascent.label();
-    const roomSummary = route || `${robots.length} ${opponents} · ${score} puntos · Combo máx. ×${bestCombo}`;
-    ctx.fillText(`${roomSummary}${objective}`, width / 2, 44, 760);
+    ctx.font = arcadeFont(mobile ? 21 : 17);
+    ctx.fillStyle = '#e0e6fc';
+    if (!route) pixelIcon([8,62,127,85,127,34,34],width/2-298,32,accent);
+    ctx.fillText(route || String(robots.length),width/2-(route?181:261),45,302);
+    if (!isSolo()) {
+      ctx.fillStyle='#ffe493';
+      ctx.fillText('Equipo '+score,width/2+47,45,146);
+    }
+    ctx.fillStyle='#ffd19c';
+    ctx.fillText(combat.comboLabel(),width/2+233,45,211);
   }
-  combat.drawHud();
-  if (feedback && feedback.until > clock) {
+  combat.drawHud(mobile);
+  if (state === 'playing' && !combat.currentFeature() && !combat.bonusActive() && feedback && feedback.until > clock) {
     ctx.font = arcadeFont(19);
     ctx.textAlign = 'center';
     const boxWidth = Math.min(760, Math.ceil(ctx.measureText(feedback.text).width) + 30);

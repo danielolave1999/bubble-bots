@@ -308,7 +308,7 @@ window.addEventListener('load', async () => {
         const r = makeRobot(p.x+40,610,-1,kind);
         robots = [r];
         combat.overload(p);
-        check(r.mode === 'walking' && r.coating === (kind === 'piston' ? 4 : 5),'Sobrecarga en guardián');
+        check(r.mode === 'walking' && r.coating === r.capacity / 2,'Sobrecarga en guardián');
         for(let j=0;j<r.capacity/2;j++) combat.hitByShot(r,{owner:0,color:'#fff',vx:480});
         check(r.mode === 'trapped','Guardián capturable');
       }
@@ -439,6 +439,149 @@ window.addEventListener('load', async () => {
       log('P28–P37 · Vidas, habilidades, guardianes y ascensos · C11 y A11–A14');
     }
     loadLevel(0,[3,0]);
+    { // P38
+      check(combat.guardian('piston').capacity===14 && combat.guardian('dona').capacity===20,'Resistencias locales');
+      const walker=makeRobot(100,610,1);
+      const plant=makeRobot(100,610,1,'seed');
+      combat.show({...combat.view(),time:combat.highPressureAt - .01});
+      combat.walk(walker,physicsStep);
+      check(walker.vx===81,'Patrulla inicial');
+      combat.step(physicsStep);
+      const a=plant.attack;
+      combat.walk(walker,physicsStep);
+      combat.walk(plant,physicsStep);
+      check(walker.vx===110 && Math.abs(a-plant.attack-1.3*physicsStep)<1e-6,'Frenesí');
+    }
+    loadLevel(0,[3,0]);
+    { // P39
+      const r=makeRobot(400,610,1,'piston');
+      r.windup=.85;
+      combat.hitByShot(r,{vx:-480,x:400,y:600,w:12,h:12});
+      check(!r.coating && r.blockUntil>clock,'Guardia frontal');
+      combat.hitByShot(r,{vx:-385,heavy:true});
+      combat.hitByShot(r,{vx:480});
+      check(r.coating===3 && r.windup>0,'Contraguardia');
+    }
+    loadLevel(0,[3,0]);
+    { // P40
+      loadLevel(8,[3,0]);
+      const r=robots.find(r=>r.kind==='dona');
+      const p=players[0];
+      p.x=r.x-90; p.y=r.y+r.h-p.h;
+      combat.walk(r,physicsStep);
+      r.attack=0;r.seedCloud=true;
+      combat.walk(r,physicsStep);
+      check(r.cloud && r.windup>0,'Preaviso de nube');
+      for(let j=0;j<58;j++)combat.walk(r,physicsStep);
+      check(combat.view().bolts.some(b=>b.cloud),'Nube activa');
+      combat.step(1.21);
+      check(!combat.view().bolts.some(b=>b.cloud),'Nube vencida');
+    }
+    loadLevel(0,[3,0]);
+    { // P41
+      loadLevel(2,[3,0]);
+      const r=robots.find(r=>r.kind==='piston');
+      combat.walk(r,physicsStep);
+      r.nextRam=true; r.attack=0;
+      players[0].x=r.x+115; players[0].y=r.y+r.h-36;
+      combat.walk(r,physicsStep);
+      check(r.ram && r.windup>0,'Aviso de embestida');
+      const x=r.x;
+      for(let j=0;j<72;j++)combat.walk(r,physicsStep);
+      check(r.x>x+88 && r.x<=x+91.01 && r.recovery>0,'Recorrido de embestida');
+    }
+    loadLevel(0,[3,0]);
+    { // A15
+      combat.feature('A','#fff',3,1);
+      combat.feature('B','#fff',1,1);
+      check(combat.currentFeature().text==='A','Prioridad');
+      loadLevel(0,[3,0]);
+      check(!combat.currentFeature(),'Avisos reiniciados');
+    }
+    loadLevel(0,[3,0]);
+    { // A18
+      const p=players[0];
+      p.energy=98;
+      const r=makeRobot(400,610,1);
+      combat.hitByShot(r,{owner:0,vx:480,color:'#fff'});
+      check(p.readyUntil>clock && p.energy===100,'Energía completa');
+      const end=p.readyUntil;
+      tick();
+      combat.hitByShot(makeRobot(410,610,1),{owner:0,vx:480,color:'#fff'});
+      check(p.readyUntil===end,'Sin repetición');
+      combat.overload(p);
+      check(!p.readyUntil,'Activar');
+    }
+    loadLevel(0,[3,0]);
+    { // A21
+      robots=[];
+      combat.beginBonus();
+      check(combat.bonusInfo().left===7 && combat.currentFeature().text==='¡BONUS!','Inicio BONUS');
+      draw();
+    }
+    loadLevel(0,[3,0]);
+    { // A22
+      combat.show({...combat.view(),time:combat.highPressureAt - .005});
+      combat.step(physicsStep);
+      const first=combat.currentFeature();
+      combat.step(physicsStep);
+      check(first?.text==='¡MODO FRENESÍ!' && combat.currentFeature()===first,'Frenesí único');
+      draw();
+    }
+    loadLevel(0,[3,0]);
+    { // A24
+      const p=players[0];
+      const previous=score;
+      for (const amount of [150,250]) combat.scorePopup(p,amount,0,2,false,true);
+      check(combat.view().hitLabels.length===1 && combat.view().hitLabels[0].text==='+400' && score===previous,'Agrupación visual');
+    }
+    loadLevel(0,[3,0]);
+    { // A25
+      arcadeUI.celebrate({lost:true,total:1200,mark:2000,best:2,metrics:combat.roomMetrics(),bonus:0,objective:'Reto'});
+      check(!document.querySelector('.prize-ribbon') && document.querySelector('#celebration').textContent.includes('Sin vidas'),'Derrota sin premios');
+      arcadeUI.celebrate(null);
+    }
+    loadLevel(0,[3,0]);
+    { // P42
+      const oldScore=score;
+      const beforeTime=combat.roomMetrics().time;
+      combat.feature('¡BONUS!', '#ffd65a',5,1.2);
+      draw(); draw();
+      check(score===oldScore && combat.roomMetrics().time===beforeTime,'Dibujo independiente');
+      const stamp=clock;
+      clock+=1.21;
+      check(!combat.currentFeature(),'Caducidad');
+      clock=stamp;
+      loadLevel(0,[3,0]);
+      const r=makeRobot(270,610,1,'piston');
+      combat.hitByShot(r,{owner:0,vx:480,color:'#fff'});
+      combat.walk(r,1.99);
+      check(r.coating===1,'Conserva acumulación');
+      combat.walk(r,.02);
+      check(r.coating===0,'Caduca a los 2 segundos');
+    }
+    loadLevel(0,[3,0]);
+    { // MOB12a
+      const before = score;
+      popRobot({...makeRobot(270,610,1), owner:0, ammoOnly:true});
+      check(score === before, 'El refuerzo de munición no puntúa');
+      popRobot({...makeRobot(270,610,1), owner:0});
+      check(score === before + 50, 'El robot normal sí puntúa');
+      for (const [id, action] of ['right','jump','fire','dash'].entries()) holdTouch(id, inputBits[action]);
+      const mask = inputBits.right | inputBits.jump | inputBits.fire | inputBits.dash;
+      check((sampleInput(0).held & mask) === mask, 'Cuatro dedos simultáneos');
+      holdTouch(4, inputBits.fire);
+      holdTouch(2, undefined, true);
+      check(sampleInput(0).held & inputBits.fire, 'Segundo dedo sobre disparo');
+      bufferedEdges[0] = sampleInput(0).pressed;
+      clearTouch();
+      check(!((sampleInput(0).held | sampleInput(0).pressed) & mask), 'Sin acciones tras cancelar');
+      holdTouch(1, inputBits.jump);
+      holdTouch(1, undefined);
+      check(sampleInput(0).pressed & inputBits.jump, 'Pulsación breve');
+      clearTouch();
+    }
+    loadLevel(0,[3,0]);
     const victim = players[0];
     robots = [makeRobot(victim.x, 610, 1)];
     tick();
@@ -475,14 +618,14 @@ window.addEventListener('load', async () => {
       selectBoss(room);
       const boss = robots[0];
       const samples = [];
-      for (let n = 0; n < 3600; n++) {
+      for (let n = 0; n < 7200; n++) {
         if (players[0].grounded && players[0].y + 36 > levels[room].boss.lower + 5) pressed.add('KeyW');
         if (n % 5 === 0 && boss.recovery < 0.23 && boss.windup > 0.65) pressed.add('KeyF');
         tick();
         if (n % 600 === 599) samples.push(score + '/' + boss.hp);
       }
       log('P13 · puntos/vida ' + room + ' ' + samples.join(' '));
-      check(boss.hp === 6 && boss.supplied > 4 && score > 0 && samples[4] === samples[5],
+      check(boss.hp === 6 && boss.supplied > 4 && score > 0 && samples[10] === samples[11],
         'Refuerzos sin límite en ' + room);
       boss.hp = 3;
       bosses.damage(boss);

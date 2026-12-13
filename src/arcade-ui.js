@@ -57,10 +57,18 @@ const arcadeUI = (() => {
       item.append(token(i,on),node('small',name),node('b',value));
       ribbon.append(item);
     }
-    box.append(node('strong','¡Manchita está a salvo!'), node('div',total.toLocaleString('es-CL'),'total-score'),
+    const scoreText = node('div',total.toLocaleString('es-CL'),'total-score');
+    const title = data.lost ? '¡Manchita aún te espera!' : '¡Manchita está a salvo!';
+    box.append(node('strong',title), scoreText,
       node('b',fresh ? '¡Nuevo récord!' : 'Récord · '+mark,'record-badge'),
-      node('span','Mejor combo ×'+best), node('div','Última sala · '+level.name,'room-caption'), ribbon,
-      node('small',objective));
+      node('span','Mejor combo ×'+best));
+    if (data.lost) box.append(node('div','Sin vidas · '+level.name,'room-caption'));
+    else box.append(node('div','Última sala · '+level.name,'room-caption'),ribbon);
+    box.append(node('small',objective));
+    if (!reduceMotion.matches && !lightGraphics.checked && scoreText.animate) {
+      scoreText.animate([{transform:'scale(.88)',color:'#ffd568'}, {transform:'scale(1)',color:'#fff'}],
+        {duration:340,easing:'ease-out'});
+    }
   }
   return { node, token, celebrate };
 })();

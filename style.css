@@ -578,11 +578,11 @@ main[data-state="won"] #result-dog:not([hidden]) { display: block; width: clamp(
 
 /* El resumen usa el espacio libre vertical del teléfono. */
 @media (max-width: 740px) and (orientation: portrait) {
-  main[data-state="won"]:not(:fullscreen) .arena:has(#celebration:not([hidden])) {
+  main:is([data-state="won"],[data-state="lost"]):not(:fullscreen) .arena:has(#celebration:not([hidden])) {
     container-type: normal;
     aspect-ratio: auto;
   }
-  main[data-state="won"]:not(:fullscreen) #round-panel:has(#celebration:not([hidden])) {
+  main:is([data-state="won"],[data-state="lost"]):not(:fullscreen) #round-panel:has(#celebration:not([hidden])) {
     position: static;
     transform: none;
     margin: 0 auto 12px;
@@ -601,3 +601,150 @@ main[data-state="won"] #result-dog:not([hidden]) { display: block; width: clamp(
 #guide #medal-mode { margin-top: 8px; }
 #guide #medal-detail { min-height: 0; }
 #guide #medal-detail:empty { display:none; }
+
+@media (pointer: coarse) and (orientation: landscape) {
+  .factory-layout main[data-state="playing"] {
+    --safe: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    position: fixed;
+    inset: 0;
+    max-width: none;
+    width: 100%;
+    height: 100dvh;
+    padding: var(--safe);
+    background: #101329;
+    overscroll-behavior: none;
+  }
+  main[data-state="playing"] .arena {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    border: none;
+    box-shadow: none;
+    touch-action: none;
+  }
+  main[data-state="playing"] header {
+    position: absolute;
+    inset: var(--safe);
+    margin: 0 !important;
+    pointer-events: none;
+    z-index: 4;
+  }
+  main[data-state="playing"] header :is(h1,#start,#fullscreen) { display: none; }
+  main[data-state="playing"] #open-guide {
+    position: absolute;
+    right: 4px;
+    top: 3px;
+    pointer-events: auto;
+  }
+  main[data-state="playing"] #skip-scene { right: 58px; }
+  main[data-state="playing"] #subtitle:not(:empty) {
+    position: absolute;
+    bottom: env(safe-area-inset-bottom);
+    left: 10%;
+    width: 80%;
+    pointer-events: none;
+  }
+}
+
+.touch-icon { display: none; }
+@media (pointer: coarse) {
+  main:not([data-state="playing"]) #touch-controls, main[data-scene] #touch-controls { display: none; }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+  main[data-state="playing"] #touch-controls {
+    position: absolute;
+    inset: var(--safe);
+    pointer-events: none;
+    padding: 0;
+    --u: clamp(1px, min(.14vw, .256dvh), 1.35px);
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+  }
+  main[data-state="playing"] :is(#touch-controls button, #open-guide) {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: calc(var(--size, 44) * var(--u, 1px));
+    height: calc(var(--size, 44) * var(--u, 1px));
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0;
+    border: none;
+    font-size: 0;
+    pointer-events: auto;
+    touch-action: none;
+    opacity: .58;
+    background: var(--tint, #c5dbff);
+    clip-path: polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);
+    -webkit-tap-highlight-color: transparent;
+  }
+  main[data-state="playing"] :is(#touch-controls button,#open-guide)::before {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    clip-path: inherit;
+    background: #161b39;
+  }
+  main[data-state="playing"] .touch-icon {
+    display: block;
+    position: absolute;
+    width: 42%;
+    image-rendering: pixelated;
+  }
+  main[data-state="playing"] #open-guide kbd { display: none; }
+  #touch-controls [data-action="left"] { --size:58; left:calc(19 * var(--u)); bottom:calc(51 * var(--u)); }
+  #touch-controls [data-action="right"] { --size:58; left:calc(101 * var(--u)); bottom:calc(51 * var(--u)); }
+  #touch-controls [data-action="drop"] { --size:46; left:calc(66 * var(--u)); bottom:calc(5 * var(--u)); }
+  #touch-controls [data-action="fire"] { --size:76; right:calc(24 * var(--u)); bottom:calc(22 * var(--u)); --tint:#70ffdc; }
+  #touch-controls [data-action="jump"] { --size:66; right:calc(108 * var(--u)); bottom:calc(19 * var(--u)); }
+  #touch-controls [data-action="dash"] { --size:50; right:calc(138 * var(--u)); bottom:calc(95 * var(--u)); --tint:#70ffdc; }
+  #touch-controls [data-action="ability"] { --size:54; right:calc(69 * var(--u)); bottom:calc(107 * var(--u)); --tint:#ff96c8; }
+  #touch-controls [data-action="overdrive"] { --size:46; right:calc(12 * var(--u)); bottom:calc(114 * var(--u)); --tint:#ffdc72; }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+  main[data-state="playing"] #touch-controls button[data-held],
+  main[data-state="playing"] #open-guide:active { opacity: .9; transform: scale(.96); }
+  main[data-state="playing"] #touch-controls button[data-held]::before { background: #35426a; }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+  main[data-state="playing"] #lan-indicator {
+    position: absolute;
+    left: 2px;
+    top: 6px;
+    width: 44px;
+    font-size: 0;
+    text-align: center;
+    background: #131226c9;
+  }
+  main[data-state="playing"] #lan-indicator::before {
+    content: attr(data-short);
+    font: bold 13px/1.2 var(--arcade);
+  }
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  main[data-state="playing"] #touch-controls::after {
+    content: "Gira el celular para ampliar la partida";
+    width: 100%;
+    text-align: center;
+    color: var(--cream);
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+  main[data-state="playing"] #touch-controls button[data-charging] {
+    background: conic-gradient(var(--tint) var(--progress), #495178 0);
+    filter: saturate(.45);
+  }
+  main[data-state="playing"] #touch-controls button[data-ready]:not([data-held]) {
+    opacity: .65;
+    background: #fff5b3;
+  }
+  main[data-state="playing"] #touch-controls button[data-ready]::before {
+    background: #594326;
+    inset: 4px;
+  }
+}
