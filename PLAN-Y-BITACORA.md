@@ -1,8 +1,10 @@
 # Bubble Bots · Plan de parches y bitácora
 
-**Último hito** · P21 — Pruebas automatizadas superadas  
+**Último hito** · V02 — Daniel y Daniela al rescate de Manchita  
 **Siguiente** · Validación jugable de P09, P11 y P15–P21 con dispositivos físicos  
 **En curso** · Ninguno
+
+**Respaldo anterior a V01** · [GitHub · c1c7ac4](https://github.com/danielolave1999/bubble-bots/commit/c1c7ac4f0dc83ff3fd0f39cf08926daccfafda5e). Se verificaron los 43 archivos antes de modificar el diseño.
 
 ## Cómo avanzar
 
@@ -92,3 +94,5 @@ Ejecutar `node tests/referencia.cjs` desde la raíz con Node 22 y Chrome o Edge.
 | 2026-12-12 | P19 | 24 dibujos por modo, 15 burbujas. Medianas WebGL 2,8 ms, 2D 0,9 y ligero 1,3. Heap JS puntual 4,1/4,8/5,3 MB. Sin evidencia para optimizar. Falta FPS sostenido. | P20 · Red local |
 | 2026-12-12 | P20 | Dos instancias Chrome locales. Cambio real de pestaña pausó al invitado y permitió continuar. 32 estados, 194218 bytes. Faltan dos equipos y reconexión Wi-Fi. | P21 · Validación final |
 | 2026-12-12 | P21 | En Chrome pasaron transiciones simuladas de 12 salas, victoria, medallas, reinicio, derrota y recarga en perfil temporal. | Falta campaña jugada en ambos modos, escucha, rendimiento sostenido y dispositivos físicos. |
+| 2026-12-12 | V01 | Portada con técnicos originales, título pixelado, retratos, barras de energía, luces y menú de pausa. Chrome dibujó las 12 portadas y salas. Revisadas capturas de Fábrica, Invernadero y móvil emulado. LAN correcta en dos instancias locales. | Validar en teléfono físico y durante combate intenso. Rediseño local. |
+| 2026-12-12 | V02 | Daniel y Daniela aparecen por nombre en portada, controles, selección y marcador. Manchita tiene una sola mancha amarilla a la derecha de la imagen en portada y las tres viñetas. Misión visible durante la partida y desenlace personalizado. | Validar en teléfono físico. Cambios locales. |

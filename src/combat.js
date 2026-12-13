@@ -850,18 +850,24 @@ const combat = (() => {
   function drawHud() {
     for (const player of players) {
       if (!joinsRound(player.i)) continue;
-      const x = player.i ? mapWidth - 176 : 20;
+      const x = player.i ? mapWidth - 202 : 20;
       const energy = player.overdrive ? player.overdrive / overdriveDuration * 100 : player.energy;
       const ready = player.energy >= 100;
-      rect('#24344a', x, 56, 156, 6);
-      rect(ready || player.overdrive ? '#ffd46d' : playerColors[player.i], x, 56, 156 * energy / 100, 6);
+      const fill = 182 * energy / 100;
+      rect('#303554', x, 58, 182, 6);
+      rect(ready || player.overdrive ? '#ffd46d' : playerColors[player.i], player.i ? x + 182 - fill : x, 58, fill, 6);
+      for (let n = 1; n < 10; n++) rect('#101329', x + Math.round(n * 18.2), 58, 2, 6);
       ctx.fillStyle = ready ? '#ffdc8e' : '#b4cbdb';
-      ctx.font = '12px system-ui';
+      ctx.font = 'bold 13px system-ui';
       ctx.textAlign = player.i ? 'right' : 'left';
       const activate = isLocalPlayer(player.i) ? overdriveHint(player.i) : 'Sobrecarga lista';
-      ctx.fillText(player.overdrive ? `Sobrecarga · ${Math.ceil(player.overdrive)} s` : ready ? activate
-        : `Sobrecarga ${Math.floor(player.energy)}% · ${player.dashCooldown > 0 ? 'Impulso recargando' : 'Impulso listo'}`,
-      player.i ? mapWidth - 20 : 20, 76);
+      const label = player.overdrive ? `Sobrecarga · ${Math.ceil(player.overdrive)} s` : ready ? activate
+        : `Sobrecarga ${Math.floor(player.energy)}% · ${player.dashCooldown > 0 ? 'Impulso recargando' : 'Impulso listo'}`;
+      const anchor = player.i ? mapWidth - 20 : 20;
+      ctx.strokeStyle = '#0e1026';
+      ctx.lineWidth = 4;
+      ctx.strokeText(label, anchor, 81, 215);
+      ctx.fillText(label, anchor, 81, 215);
     }
     const victoryAge = 7 - (bonus?.left ?? 0);
     if (levels[levelIndex].boss && victoryAge < 1.85) presentation.drawVictory(victoryAge);

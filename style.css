@@ -10,14 +10,14 @@
 body {
   min-height: 100dvh;
   margin: 0;
-  padding: clamp(12px, 3vw, 36px);
+  padding: clamp(10px, 2vw, 26px);
   background:
     radial-gradient(ellipse at 18% 0%, #282144 0%, transparent 52%),
     radial-gradient(ellipse at 90% 90%, #152840 0%, transparent 57%),
     #100e22;
 }
 main { margin: auto; }
-.factory-layout main { max-width: 1220px; }
+.factory-layout main:not(:fullscreen) { max-width: min(1280px, max(820px, calc((100dvh - 126px) * 1.975))); }
 header {
   display: flex;
   flex-wrap: wrap;
@@ -29,13 +29,25 @@ header { margin-bottom: 17px; }
 h1 {
   margin: 0;
   color: #fff0d9;
-  font-size: clamp(2rem, 6vw, 3.2rem);
+  font-size: clamp(1.45rem, 3.5vw, 2.35rem);
   line-height: 1;
   font-weight: 950;
   letter-spacing: -0.055em;
   text-shadow: 0 2px #865779, 0 5px #0c1024;
 }
 h1 span { color: #99f5dc; text-shadow: 0 2px #4c8c86, 0 5px #0c1024; }
+#mission {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 1em;
+  color: #ffda80;
+  font: 800 clamp(12px, 1.4vw, 18px) system-ui;
+  letter-spacing: .01em;
+  text-shadow: 0 2px #10112a;
+}
+@media (max-width: 900px) and (orientation: landscape) {
+  #mission { display: block; margin: 4px 0 0; }
+}
 button {
   border: 1px solid #c7fbdc;
   border-radius: 5px;
@@ -151,13 +163,16 @@ main:fullscreen #game { height: 100%; object-fit: contain; }
     .arena #game { height: 100%; object-fit: contain; }
   }
 }
-#status {
+#round-panel {
   position: absolute;
-  top: 43%;
+  top: 50%;
   left: 50%;
   width: max-content;
   max-width: 90%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+#status {
   padding: 12px 20px;
   text-align: center;
   border: 1px solid var(--room-accent);
@@ -177,3 +192,88 @@ summary { cursor: pointer; font-weight: 700; }
 .practice-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 12px; }
 .practice-controls input { accent-color: #78eadf; }
 .practice-controls select { padding: 5px 8px; border-radius: 6px; font: inherit; }
+
+/* Consola de la fábrica */
+.arena { container-type: size; aspect-ratio: 1280 / 648; }
+main:fullscreen .arena { aspect-ratio: auto; width: 100%; }
+header h1::before {
+  content: '';
+  display: inline-block;
+  width: .72em;
+  height: .72em;
+  margin-right: .34em;
+  border: 2px solid #87ffe3;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 23%, white 0 9%, transparent 12%), linear-gradient(135deg,#58c6de,#503778 63%,#ff9bd5);
+  box-shadow: 0 0 14px #76f5eb44;
+}
+button:not(:disabled):hover { filter: brightness(1.13); }
+button:not(:disabled):active { transform: translateY(2px); }
+#start {
+  background: linear-gradient(#b9ffef 0 10%,#75efd2 10% 85%,#4cbea9 85%);
+  color: #102537;
+  border: 2px solid #c5fff0;
+  box-shadow: 0 4px #21667a, 0 7px #0e1024;
+}
+#start::before { content: '▶ '; font-size: .8em; }
+main[data-state="playing"] #start::before { content: 'Ⅱ '; }
+main[data-state="ready"] #round-panel {
+  top: calc(50% + min(17.3cqw, 34cqh));
+  width: min(49cqw, 97cqh);
+  font-size: min(1.44cqw, 2.84cqh);
+}
+main[data-state="ready"] #status {
+  border: 0;
+  background: linear-gradient(90deg,transparent,#12142edf 18% 82%,transparent);
+  box-shadow: none;
+  padding: .3em 0;
+  color: #e6eaff;
+  line-height: 1.4;
+  text-shadow: 0 2px 2px #080b20;
+}
+main[data-state="ready"] #status::first-line { font-size: 1.3em; color: #ffe3a1; font-weight: 900; }
+#round-panel #start {
+  padding: .42em 1.5em .55em;
+  margin-top: .55em;
+  font-size: 1.34em;
+  font-weight: 950;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+#guide { border-top: 4px solid var(--room-accent); box-shadow: 0 16px 60px #06051c; }
+#guide h2 { color: #fff0d9; letter-spacing: -.035em; }
+#guide select { background: #10132b; border: 1px solid #61628a; color: #fff; }
+#guide input { accent-color: #78eadf; }
+#guide .play-mode, #menu-game .practice-controls { margin: 12px 0; }
+#paused-settings { margin: 0 0 20px; padding: 14px; background: #242039; border-left: 3px solid #ffad91; }
+#paused-settings p { margin: 0 0 10px; }
+#end-round { background: #392337; border-color: #ed947c; color: #ffc7b6; }
+#guide .menu-sections { gap: 8px; }
+.menu-sections button { flex: 1 0 auto; padding: 10px 12px; }
+#guide .medal-table tr:nth-child(even) { background: #21233e; }
+#guide .medal-table td:not(:first-child) { font-variant-numeric: tabular-nums; color: #a4f2e1; }
+#guide #mode-summary { color: #a4f2e1; border-left: 3px solid #78eadf; padding: 6px 12px; }
+@media (max-width: 640px) {
+  header { gap: 8px; margin-bottom: 10px; }
+  .actions button { padding: 6px 8px; font-size: .8rem; }
+  main[data-state="ready"] #round-panel { width: 94%; font-size: min(2.6cqw, 4cqh); top: 84%; }
+  main[data-state="ready"] #status { line-height: 1.12; padding: 0; }
+  main[data-state="ready"] #status::first-line { font-size: 1em; }
+  #round-panel #start { margin-top: .28em; padding: .21em 1em .34em; box-shadow: 0 2px #21667a; }
+  #status { font-size: .83em; padding: 4px; }
+  #practice-picker, #practice-level { max-width: 100%; }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  main[data-state="ready"]:not(:fullscreen) .arena { container-type: normal; aspect-ratio: auto; }
+  main[data-state="ready"]:not(:fullscreen) #round-panel {
+    position: static;
+    transform: none;
+    margin: auto;
+    padding: 12px 0 20px;
+    font-size: 1rem;
+  }
+  main[data-state="ready"]:not(:fullscreen) #status { font-size: 1em; line-height: 1.45; }
+  main[data-state="ready"]:not(:fullscreen) #start { min-height: 44px; margin-top: 12px; }
+  .actions { width: 100%; }
+  .actions button { flex: 1; }
+}

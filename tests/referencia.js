@@ -27,6 +27,11 @@ window.addEventListener('load', async () => {
     for (let i = 0; i < levels.length; i++) {
       practiceLevel.value = String(i);
       reset();
+      readyMessage();
+      draw();
+      check(roundPanel.contains(button) && !roundPanel.hidden, 'Portada ' + i);
+      setState('playing', '', 'Pausar');
+      check(headerActions.contains(button) && roundPanel.hidden, 'Tablero ' + i);
       check(levelIndex === i && robots.length, 'Carga de sala ' + i);
       for (let frame = 0; frame < 3600; frame++) tick();
       check(Number.isFinite(players[0].y), 'Posición inválida en ' + levels[i].id);

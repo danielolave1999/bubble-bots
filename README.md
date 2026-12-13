@@ -1,5 +1,7 @@
 # Bubble Bots
 
+Daniel y Daniela tienen una misión. Cruza la Fábrica y el Invernadero para rescatar a Manchita, su perrito de orejas negras y una sola mancha amarilla a la derecha de la imagen.
+
 [Plan de mejoras y bitácora de parches](PLAN-Y-BITACORA.md)
 
 El récord local se separa por solitario o cooperativo, campaña o inicio libre, sala inicial y vidas. Los récords previos se consultan en **Medallas**. Durante la pausa puedes ajustar audio, gráficos y teclas. Para cambiar las condiciones de la partida, selecciona **Abandonar partida** y confirma. El navegador recuerda los ajustes de música y efectos por separado.

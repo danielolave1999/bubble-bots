@@ -5,9 +5,13 @@ const fullscreen = document.querySelector('#fullscreen');
 const gamePage = canvas.closest('main');
 const ctx = canvas.getContext('2d');
 const button = document.querySelector('#start');
+const roundPanel = document.querySelector('#round-panel');
+const headerActions = button.parentElement;
 const status = document.querySelector('#status');
 const { width, height } = canvas;
 const playerColors = ['#78eadf', '#ffa5d3'];
+const playerNames = ['Daniel', 'Daniela'];
+const mission = document.querySelector('#mission');
 const defaults = [
   ['KeyA', 'KeyD', 'KeyW', 'KeyF', 'KeyQ', 'KeyE', 'KeyR', 'KeyS'],
   ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyL', 'KeyP', 'KeyO', 'KeyI', 'ArrowDown'],
@@ -148,7 +152,13 @@ function setState(next, message, label) {
     bufferedEdges.fill(0);
   }
   if (next !== 'playing') clearTouch();
+  if (state !== next) mission.textContent = next === 'won' && !practice.checked
+    ? '¡Manchita a salvo!' : 'Rescata a Manchita';
   state = next;
+  gamePage.dataset.state = next;
+  const locationForButton = next === 'ready' ? roundPanel : headerActions;
+  if (button.parentElement !== locationForButton) locationForButton.append(button);
+  roundPanel.hidden = next === 'playing';
   music.setPlaying(next === 'playing', next === 'won' || next === 'lost');
   status.hidden = next === 'playing';
   status.textContent = message;
@@ -288,7 +298,8 @@ function readyMessage() {
   }
   const mode = practiceLevel.value === '' ? 'Campaña' : 'Inicio libre';
   const lives = startingLives.selectedOptions[0].textContent;
-  setState('ready', `${mode} · ${levels[levelIndex].name}\n${isSolo() ? 'Solo' : 'Cooperativo'} · ${lives}\nRécord local: ${record}`, 'Empezar');
+  const team = isSolo() ? playerNames.find((_, i) => joinsRound(i)) : 'Daniel y Daniela';
+  setState('ready', `${mode} · ${levels[levelIndex].name}\n${team} · ${lives}\nRécord local: ${record}`, 'Empezar');
 }
 
 function preparePractice() {
@@ -474,7 +485,7 @@ function finish(won) {
     record = score;
     writeLocal(recordKey(), record);
   }
-  const title = won ? '¡Perrito rescatado!' : 'Se acabaron las vidas';
+  const title = won ? '¡Manchita está a salvo!' : 'Se acabaron las vidas\n¡Manchita aún te espera!';
   const medals = won ? `\n${roomMedalSummary()}` : '';
   setState(won ? 'won' : 'lost',
     `${title}\nPuntos: ${score} · Mejor combo: ${bestCombo}\nRécord local: ${record}${medals}${prizes}${challenge}`,
@@ -521,7 +532,7 @@ function drawBindings() {
     const group = document.createElement('fieldset');
     group.dataset.player = player;
     const legend = document.createElement('legend');
-    legend.textContent = isSolo() ? 'Jugador único' : `Jugador ${displayPlayer(player)}`;
+    legend.textContent = isSolo() ? playerNames.find((_, i) => joinsRound(i)) : `J${displayPlayer(player)} · ${playerNames[player]}`;
     group.append(legend);
     controls[player].forEach((code, action) => {
       const name = keyLabel(code);

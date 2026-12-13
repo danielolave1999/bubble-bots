@@ -27,7 +27,7 @@
 <body class="factory-layout">
   <main>
     <header>
-      <h1>Bubble <span>Bots</span></h1>
+      <h1>Bubble <span>Bots</span><small id="mission">Rescata a Manchita</small></h1>
       <div class="actions">
         <span id="lan-indicator" hidden></span>
         <button id="fullscreen" type="button" aria-pressed="false">Pantalla completa</button>
@@ -37,7 +37,9 @@
     </header>
     <section class="arena" aria-label="Partida">
       <canvas id="game" width="1280" height="648" aria-label="Fábrica de Bubble Bots"></canvas>
-      <div id="status" role="status">Pulsa Empezar o Enter</div>
+      <div id="round-panel">
+        <div id="status" role="status">Pulsa Empezar o Enter</div>
+      </div>
       <dialog id="guide" aria-labelledby="guide-title">
         <div class="guide-heading">
           <h2 id="guide-title">Menú de juego</h2>
@@ -57,9 +59,9 @@
           </div>
           <label class="play-mode">Jugadores
             <select id="play-mode">
-              <option value="coop">Dos jugadores</option>
-              <option value="solo-1">En solitario · Técnico turquesa</option>
-              <option value="solo-2">En solitario · Técnica rosa</option>
+              <option value="coop">Daniel y Daniela · Dos jugadores</option>
+              <option value="solo-1">Daniel · En solitario</option>
+              <option value="solo-2">Daniela · En solitario</option>
             </select>
           </label>
           <div class="practice-controls">
@@ -124,7 +126,8 @@
         </dl>
         <h3>Habilidades</h3>
         <div id="factory-tip">
-          <p>J1 carga tiros que atraviesan escudos. J2 eleva burbujas rodantes o activa un pulso magnético. Usa el impulso para esquivar y baja por una plataforma para cambiar de ruta.</p>
+          <p>Daniel y Daniela cruzan la Fábrica y el Invernadero para rescatar a Manchita, su perrito.</p>
+          <p>Daniel carga tiros que atraviesan escudos. Daniela eleva burbujas rodantes o activa un pulso magnético. Usa el impulso para esquivar y baja por una plataforma para cambiar de ruta.</p>
           <p><strong>Salto asistido.</strong> Pulsa Saltar justo antes de caer sobre una burbuja atrapada para rebotar más alto. La burbuja seguirá donde estaba.</p>
           <p><strong>Módulo magnético.</strong> En Cintas de carga, recoge el módulo turquesa. Tu próximo lanzamiento se curvará hacia arriba al tocar una cinta.</p>
           <p><strong>Ascensos.</strong> Derrota a los enemigos de cada tramo para abrir la compuerta. Al cruzarla, tu compañero se reúne contigo si quedó abajo. Sube hasta la baliza para abrir la ronda de premios.</p>

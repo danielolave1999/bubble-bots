@@ -35,6 +35,14 @@ function drawPlayer(player) {
   const bob = stride ? Math.abs(stride) * 0.25 : 0;
   ctx.save();
   ctx.translate(x + player.w / 2, y + bob);
+  if (grounded) {
+    // Luz de equipo sobre el suelo, con la misma referencia que el retrato.
+    ctx.beginPath();
+    ctx.ellipse(0, player.h, 22, 4, 0, 0, Math.PI * 2);
+    ctx.fillStyle = color + '57';
+    ctx.fill();
+    rect(color, -12, player.h, 24, 2);
+  }
   if (player.hurt > 0 || (shield > 0 && shield < 0.45)) {
     ctx.strokeStyle = player.hurt > 0 ? '#ff8578' : '#b5ffff';
     ctx.lineWidth = 2;
@@ -166,9 +174,93 @@ function renderClassicLayer(layer, viewTop) {
   }
 }
 
+// Letras de cinco columnas. Se dibujan en la resolución lógica del tablero.
+const titleGlyphs = {
+  B: [30, 17, 17, 30, 17, 17, 30], U: [17, 17, 17, 17, 17, 17, 14],
+  L: [16, 16, 16, 16, 16, 16, 31], E: [31, 16, 16, 30, 16, 16, 31],
+  O: [14, 17, 17, 17, 17, 17, 14], T: [31, 4, 4, 4, 4, 4, 4],
+  S: [15, 16, 16, 14, 1, 1, 30],
+};
+
+function titleWord(word, top, unit, colors) {
+  const left = (width - (word.length * 6 - 1) * unit) / 2;
+  const fill = ctx.createLinearGradient(0, top, 0, top + unit * 7);
+  for (const [i, stop] of [0, 0.51, 0.52, 1].entries()) fill.addColorStop(stop, colors[i]);
+  for (const [ink, pad, offset] of [['#0d102a', 10, 12], ['#0d102a', 9, 0], [colors[4], 3, 10], [fill, 2, 0]]) {
+    for (let i = 0; i < word.length; i++) {
+      titleGlyphs[word[i]].forEach((bits, row) => {
+        for (let col = 0; col < 5; col++) {
+          if (!(bits & (16 >> col))) continue;
+          const x = left + (6 * i + col) * unit;
+          const y = top + row * unit + offset;
+          rect(ink, x - pad, y - pad, unit + pad * 2, unit + pad * 2);
+          if (ink === fill && !row) rect('#fffefa', x - 2, y - 2, unit + 4, 4);
+        }
+      });
+    }
+  }
+}
+
+function drawTitle(room) {
+  const t = reduceMotion.matches ? 0 : performance.now() / 1000;
+  const glow = ctx.createRadialGradient(640, 310, 90, 640, 320, 710);
+  glow.addColorStop(0, '#121035ba');
+  glow.addColorStop(0.65, '#15133736');
+  glow.addColorStop(1, '#090d24a8');
+  rect(glow, 0, 0, width, height);
+  scenery.drawPlatforms(room, 0, [{ x: 0, y: 494, w: 354 }, { x: 926, y: 494, w: 354 }]);
+  for (let i = 0; i < 2; i++) {
+    ctx.save();
+    ctx.translate(i ? 1050 : 230, 494);
+    ctx.scale(i ? -5 : 5, 5);
+    ctx.imageSmoothingEnabled = false;
+    botsArt.technician(ctx, { i, h: 0, grounded: true, firing: 1 }, 0, true);
+    ctx.restore();
+  }
+  for (const [x, y, r, i] of [[90,110,48,0],[264,93,19,1],[386,243,35,0],
+    [1190,146,56,1],[991,66,22,0],[899,272,36,1],[77,392,21,1],[1195,420,15,0]]) {
+    const cy = y + Math.sin(t * 1.35 + x) * 8;
+    if (r > 40) {
+      ctx.save();
+      ctx.translate(x, cy);
+      ctx.scale(1.85, 1.85);
+      const kind = room.stage ? (i ? 'fungus' : 'seed') : (i ? 'hopper' : 'worker');
+      botsArt.enemy(ctx, {kind, x: 0, y: 0, w: 0, h: 0, direction: i ? -1 : 1, mode: 'trapped'}, 0, true);
+      ctx.restore();
+    }
+    bubble(x, cy, r, playerColors[i]);
+  }
+  for (let i = 0; i < 22; i++) {
+    const x = (i * 193 + 41) % width;
+    const y = (i * 137 + 28) % 581;
+    const size = 4 + Math.round(3 * Math.sin(i + t * 2));
+    rect('#fff6bd', x - size, y, size * 2, 2);
+    rect('#fff6bd', x - 1, y - size, 3, size * 2);
+  }
+  titleWord('BUBBLE', 29, 16, ['#fffbe3','#ffe6a5','#ffbc62','#ff924d','#ac495c']);
+  titleWord('BOTS', 173, 17, ['#e7ffff','#acffea','#58eccc','#35bddd','#33518e']);
+  presentation.drawManchita(width / 2, 383, 65);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.font = '900 25px system-ui';
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#10112a';
+  for (const [i, x] of [230, 1050].entries()) {
+    ctx.fillStyle = playerColors[i];
+    ctx.strokeText(playerNames[i], x, 549);
+    ctx.fillText(playerNames[i], x, 549);
+  }
+  ctx.restore();
+}
+
 function draw() {
   const room = levels[levelIndex];
   const viewTop = ascent.top();
+  if (state === 'ready') {
+    scenery.drawBackground(room, 0);
+    drawTitle(room);
+    return;
+  }
   const shadowFrame = renderClassicLayer('renderArena', viewTop);
   scenery.drawBackground(room, viewTop);
   ctx.save();
@@ -244,6 +336,24 @@ function draw() {
   presentation.draw();
 }
 
+function drawPilotBadge(player) {
+  ctx.save();
+  ctx.translate(player.i ? width - 39 : 39, 32);
+  const color = playerColors[player.i];
+  ctx.beginPath();
+  ctx.arc(0, 0, 23, 0, Math.PI * 2);
+  ctx.fillStyle = '#202041';
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.clip();
+  if (!player.lives) ctx.globalAlpha = 0.38;
+  ctx.scale(player.i ? -1.4 : 1.4, 1.4);
+  botsArt.technician(ctx, { i: player.i, h: 45, grounded: true }, 0, true);
+  ctx.restore();
+}
+
 function drawHud() {
   const room = levels[levelIndex];
   const accent = scenery.accent(room);
@@ -257,12 +367,13 @@ function drawHud() {
   rect(accent, width - 32, 0, 32, 3);
   for (const player of players) {
     if (!joinsRound(player.i)) continue;
+    drawPilotBadge(player);
     ctx.textAlign = player.i ? 'right' : 'left';
     ctx.font = 'bold 15px system-ui';
     ctx.fillStyle = playerColors[player.i];
-    const lives = player.lives === Infinity ? 'Vidas ∞' : `${player.lives} vidas`;
-    const name = isSolo() ? 'Solo' : `J${player.i + 1}`;
-    const x = player.i ? width - 20 : 20;
+    const lives = player.lives === Infinity ? 'Vidas ∞' : player.lives === 1 ? '1 vida' : `${player.lives} vidas`;
+    const name = isSolo() ? playerNames[player.i] : `J${player.i + 1} ${playerNames[player.i]}`;
+    const x = player.i ? width - 72 : 72;
     ctx.fillText(`${name} · ${lives}`, x, 21);
     ctx.font = '900 30px ui-monospace, monospace';
     ctx.lineWidth = 5;
@@ -274,11 +385,18 @@ function drawHud() {
     ctx.fillText(points, x, 49);
   }
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#d7def8';
-  ctx.font = 'bold 19px system-ui';
+  ctx.fillStyle = accent;
+  ctx.font = '900 19px system-ui';
   const stage = stageOf(levelIndex);
   const boss = robots.find(actor => isBossKind(actor.kind));
-  ctx.fillText(`${stage.name} · ${levelIndex - stage.start + 1}/${stage.end - stage.start} · ${room.name}`, width / 2, 21);
+  const heading = `${stage.name} · ${levelIndex - stage.start + 1}/${stage.end - stage.start} · ${room.name}`;
+  ctx.fillText(heading, width / 2, 21);
+  const roomOffset = Math.ceil(ctx.measureText(heading).width / 2) + 15;
+  for (let i = stage.start; i < stage.end; i++) {
+    const selected = i === levelIndex;
+    const x = width / 2 + roomOffset + (i - stage.start) * 11;
+    rect(selected ? '#fff6dd' : i < levelIndex ? accent : '#565674', x, selected ? 9 : 12, 8, selected ? 11 : 5);
+  }
   if (boss) {
     const { color, name } = bosses.designs[boss.kind];
     ctx.font = '900 19px "Courier New", monospace';
@@ -292,12 +410,13 @@ function drawHud() {
       if (i < boss.hp) rect('#fff0e6', barX + i * 40, 36, 35, 2);
     }
   } else {
-    ctx.font = '14px system-ui';
+    ctx.font = '600 15px system-ui';
+    ctx.fillStyle = '#e0e6fc';
     const objective = combat.comboLabel();
     const opponents = levelIndex >= greenhouseStart ? 'criaturas' : 'robots';
     const route = ascent.label();
     const roomSummary = route || `${robots.length} ${opponents} · ${score} puntos · Combo máx. ×${bestCombo}`;
-    ctx.fillText(`${roomSummary}${objective}`, width / 2, 41);
+    ctx.fillText(`${roomSummary}${objective}`, width / 2, 44, 760);
   }
   combat.drawHud();
   if (feedback && feedback.until > clock) {

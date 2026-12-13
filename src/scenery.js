@@ -40,6 +40,24 @@ const scenery = (() => {
   };
   const images = new Map();
   const tiles = new Map();
+  const lamps = new Map();
+
+  // El halo se comparte entre los extremos de todas las pasarelas del mismo material.
+  function lampGlow(color) {
+    if (!lamps.has(color)) {
+      const light = document.createElement('canvas');
+      light.width = light.height = 64;
+      const ink = light.getContext('2d');
+      const glow = ink.createRadialGradient(32, 32, 0, 32, 32, 32);
+      glow.addColorStop(0, color + 'bb');
+      glow.addColorStop(0.3, color + '40');
+      glow.addColorStop(1, color + '00');
+      ink.fillStyle = glow;
+      ink.fillRect(0, 0, 64, 64);
+      lamps.set(color, light);
+    }
+    return lamps.get(color);
+  }
 
   function getBackdrop(name) {
     if (!images.has(name)) {
@@ -193,6 +211,10 @@ const scenery = (() => {
         rect(material.dark, cap, 5, 11, depth - 8);
         rect(material.rim, cap + 1, 6, 9, depth - 10);
         rect(material.lamp, cap + 3, 8, 5, 3);
+        if (!lightGraphics.checked) {
+          ctx.drawImage(lampGlow(material.lamp), cap - 26, -22);
+          rect('#fff9d4', cap + 4, 8, 3, 2);
+        }
       }
     }
     if (belt) {
@@ -227,10 +249,10 @@ const scenery = (() => {
     ctx.restore();
   }
 
-  function drawPlatforms(room, top) {
+  function drawPlatforms(room, top, decks = platforms) {
     const { material } = looks[room.id];
     const tile = tileSheet(material, Boolean(room.stage));
-    const visible = platforms.filter(({ y, rise, h, gate }) => gate === undefined &&
+    const visible = decks.filter(({ y, rise, h, gate }) => gate === undefined &&
       Math.max(y, y - (rise ?? 0)) + (h ?? 35) >= top &&
       Math.min(y, y - (rise ?? 0)) <= top + height + 8);
     for (const platform of visible) {

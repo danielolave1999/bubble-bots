@@ -2,7 +2,23 @@
 
 const presentation = (() => {
   const story = new Image();
-  story.src = 'assets/bots-rescate.png';
+  story.src = 'assets/bots-manchita.png';
+
+  function drawManchita(x, y, radius) {
+    if (!story.complete || !story.naturalWidth) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#121229';
+    ctx.lineWidth = 15;
+    ctx.stroke();
+    ctx.strokeStyle = '#ffda80';
+    ctx.lineWidth = 7;
+    ctx.stroke();
+    ctx.clip();
+    ctx.drawImage(story, 1690, 160, 248, 248, x - radius, y - radius, radius * 2, radius * 2);
+    ctx.restore();
+  }
   let scene;
 
   function start(kind, duration, details, done) {
@@ -73,6 +89,11 @@ const presentation = (() => {
         x, y, size, size);
     }
     drawRoute(panel, progress, y + size + 52, color);
+    ctx.textAlign = 'center';
+    ctx.font = '900 23px system-ui';
+    ctx.fillStyle = '#fff2d2';
+    ctx.fillText(['¡Ayuda a Daniel y Daniela a rescatar a Manchita!', '¡Manchita está en el Invernadero!',
+      '¡De nuevo juntos, Manchita!'][panel], width / 2, 632);
   }
 
   function drawRoute(panel, progress, y, color) {
@@ -150,7 +171,7 @@ const presentation = (() => {
     ctx.restore();
   }
 
-  return { start, step, draw, drawVictory, active: () => Boolean(scene), clear() { scene = null; },
+  return { start, step, draw, drawVictory, drawManchita, active: () => Boolean(scene), clear() { scene = null; },
     view: () => scene,
     show(view) { scene = view; },
   };
