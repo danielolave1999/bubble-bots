@@ -185,7 +185,10 @@ function body(x, y, w, h) {
   return { x, y: y - h, w, h, vx: 0, vy: 0, grounded: true };
 }
 
-function setState(next, message, label) {
+let victoryData;
+function setState(next, message, label, victory = null) {
+  victoryData = victory;
+  arcadeUI.celebrate(victory);
   if (state !== next) {
     if (exitDialog.open) cancelExit();
     accumulator = 0;
@@ -204,7 +207,7 @@ function setState(next, message, label) {
   roundPanel.hidden = next === 'playing';
   document.querySelector('#result-dog').hidden = practice.checked || (next !== 'won' && next !== 'lost');
   music.setPlaying(next === 'playing', next === 'won' || next === 'lost');
-  status.hidden = next === 'playing';
+  status.hidden = next === 'playing' || Boolean(victory);
   status.textContent = message;
   button.textContent = label;
   closeGuide.textContent = next === 'paused' ? 'Continuar' : 'Volver';
@@ -329,29 +332,46 @@ function renderMedals() {
   document.querySelector('#legacy-records').textContent = history.length
     ? 'Récords anteriores (nivel y vidas desconocidos) · ' + history.join(' / ') : '';
   document.querySelector('#medal-mode').textContent = isSolo() ? 'Récords en solitario' : 'Récords cooperativos';
-  document.querySelector('#medal-results').replaceChildren(...levels.map(level => {
-    const result = results[level.id];
-    const time = result?.time;
-    const chain = result?.chain;
-    const badges = [false, Number.isFinite(time) && time <= level.medalTime,
-      Number.isFinite(chain) && chain >= level.medalChain, result?.challenge];
-    const row = document.createElement('tr');
-    for (const [i, label] of [level.name,
-      `${Number.isFinite(time) ? `${badges[1] ? '✓ ' : ''}${time.toFixed(1)} s` : '—'} / ≤${level.medalTime} s`,
-      `${Number.isFinite(chain) ? `${badges[2] ? '✓ ' : ''}×${chain}` : '—'} / meta ×${level.medalChain}`,
-      result?.challenge ? '✓ Cumplido' : '—',
-    ].entries()) {
-      const cell = document.createElement(i === 0 ? 'th' : 'td');
-      if (i === 0) cell.scope = 'row';
-      if (badges[i]) {
-        cell.classList.add('earned');
-        earned++;
-      }
-      cell.textContent = label;
-      row.append(cell);
+  const { node, token } = arcadeUI;
+  const shelf = document.querySelector('#medal-results');
+  const detail = document.querySelector('#medal-detail');
+  detail.textContent = 'Elige una medalla para ver la marca y la meta.';
+  shelf.replaceChildren();
+  for (const stage of stages) {
+    const group = node('div',undefined,'world-medals');
+    group.append(node('h3',stage.name));
+    for (const level of levels.slice(stage.start,stage.end)) {
+      const { time, chain, challenge } = results[level.id] ?? {};
+      const row = node('div',undefined,'room-medals');
+      row.append(node('span',level.name));
+      const options = [
+        ['Tiempo', Number.isFinite(time) && time <= level.medalTime,
+          'Mejor ' + (Number.isFinite(time) ? time.toFixed(1)+' s' : '—') + ' · Meta '+level.medalTime+' s'],
+        ['Cadena', Number.isFinite(chain) && chain >= level.medalChain,
+          'Mejor ' + (Number.isFinite(chain) ? '×'+chain : '—') + ' · Meta ×'+level.medalChain],
+        ['Reto', challenge, combat.objective(level)]
+      ];
+      options.forEach(([label,on,info],i) => {
+        const item = node('button',undefined,on ? 'earned' : 'pending');
+        item.type = 'button';
+        const text = level.name+' · '+label+(on ? ' · Conseguida' : ' · Pendiente')+' · '+info;
+        item.setAttribute('aria-label',text);
+        item.append(token(i,on));
+        const reveal = () => {
+          detail.textContent = text;
+          shelf.querySelector('[aria-current]')?.removeAttribute('aria-current');
+          item.setAttribute('aria-current','true');
+        };
+        item.addEventListener('focus',reveal);
+        item.addEventListener('click',reveal);
+        row.append(item);
+        if (on) earned++;
+      });
+      group.append(row);
     }
-    return row;
-  }));
+    shelf.append(group);
+  }
+  document.querySelector('#collection').value = earned;
   document.querySelector('#medal-progress').textContent = `${earned} / ${levels.length * 3} medallas`;
 }
 
@@ -478,7 +498,7 @@ function labelRoom(level) {
 
 function networkFrame() {
   return {
-    levelIndex, state, message: status.textContent, practice: practice.checked, lifeSetting: startingLives.value,
+    levelIndex, state, victoryData, message: status.textContent, practice: practice.checked, lifeSetting: startingLives.value,
     startRoom: practiceLevel.value, startStage: stageStart.value,
     clock, shake, feedback, score, bestCombo, passes, players, robots, shots, platforms, particles,
     track: music.trackName(), ascent: ascent.view(), combat: combat.view(), bosses: bosses.view(),
@@ -518,7 +538,7 @@ function applyNetworkFrame(view) {
   music.setTrack(view.track);
   if (startChanged) labelRoom(levels[levelIndex]);
   const message = view.state === 'ready' ? `${view.practice ? 'Práctica' : startRoom === '' ? 'Campaña' : 'Inicio libre'} · ${carom.active() ? carom.title : levels[levelIndex].name}\nEsperando que J1 empiece` : view.message;
-  if (startChanged || state !== view.state || status.textContent !== message) setState(view.state, message, 'Invitado · J2');
+  if (startChanged || state !== view.state || status.textContent !== message) setState(view.state, message, 'Invitado · J2', view.victoryData);
 }
 
 function lanModeChanged(active) {
@@ -567,7 +587,7 @@ function roomIntro() {
   if (!level.boss) return;
   const kind = level.stage ? 'root' : 'boss';
   music.effect('bossIntro');
-  presentation.start('room', 1.6, { boss: true, kind, name: bosses.designs[kind].name,
+  presentation.start('room', 3.6, { boss: true, kind, name: bosses.designs[kind].name,
     color: bosses.designs[kind].color }, () => {});
 }
 
@@ -597,7 +617,11 @@ function finish(won) {
   const medals = won ? `\n${roomMedalSummary()}` : '';
   setState(won ? 'won' : 'lost',
     `${title}\nPuntos: ${score} · Mejor combo ×${bestCombo}\n${newRecord ? '¡Nuevo récord!' : 'Récord local'} · ${record}${medals}${prizes}${challenge}`,
-    won ? 'Jugar de nuevo' : 'Reintentar');
+    won ? 'Jugar de nuevo' : 'Reintentar', won ? {
+      total: score, best: bestCombo, mark: record, fresh: newRecord,
+      metrics: combat.roomMetrics(), bonus: combat.view().bonus?.points ?? 0,
+      objective: combat.challengeStatus().split(' · ').slice(1).join(' · ')
+    } : null);
 }
 
 function toggle() {
@@ -718,6 +742,7 @@ for (const selected of menuSections) {
     }
     document.querySelector('#guide-stats').textContent = `${score} puntos · Mejor combo ×${bestCombo} · ${passes} pases`;
     document.querySelector('#guide-challenge').textContent = combat.challengeStatus();
+    if (selected.getAttribute('aria-controls') === 'menu-manual') fieldGuide.show();
     if (selected.getAttribute('aria-controls') === 'menu-medals') renderMedals();
   });
 }
@@ -907,6 +932,32 @@ function pollPads() {
       drop, dropPressed: drop && !previous.drop,
       jumpPressed: jump && !previous.jump, firePressed: fire && !previous.fire,
     };
+    if (guide.open && !exitDialog.open && !rebind && pad) {
+      const input = padInputs[i];
+      const tab = menuSections.findIndex(s => s.getAttribute('aria-pressed') === 'true');
+      const step = Number(input.overdrivePressed) - Number(input.dashPressed);
+      if (step) {
+        const section = menuSections[(tab + step + menuSections.length) % menuSections.length];
+        section.click();
+        section.focus();
+      }
+      const panel = document.getElementById(menuSections[tab]?.getAttribute('aria-controls'));
+      if (panel?.matches('#menu-medals, #menu-manual')) {
+        const items = [...panel.querySelectorAll('button:enabled, summary')].filter(el => el.getClientRects().length);
+        const index = items.indexOf(document.activeElement);
+        const stride = panel.id === 'menu-medals' ? 3 : 1;
+        const moveBy = input.left && !previous.left ? -1 : input.right && !previous.right ? 1 :
+          input.dropPressed ? stride : down(12) && !previous.up ? -stride : 0;
+        if (moveBy && items.length) {
+          const next = items[index < 0 ? 0 : (index+moveBy+items.length)%items.length];
+          next.focus();
+          // En una ventana sin foco Chrome cambia activeElement sin emitir focus.
+          if (panel.id === 'menu-medals' && !next.hasAttribute('aria-current')) next.click();
+        }
+        if (input.jumpPressed && index >= 0) items[index].click();
+      }
+      input.up = down(12);
+    }
     startPressed ||= start && !previous.start;
     if (i === 0 || !isSolo() && !lan.inRoom()) skipPressed ||= skip && !previous.skip;
     if (inputActions.some(action => padInputs[i][action] && !previous[action])) {
@@ -996,12 +1047,12 @@ function overlaps(a, b) {
     a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-function launchShot(player, heavy = false) {
+function launchShot(player, heavy = false, special = false) {
   const size = heavy ? 22 : 12;
   shots.push({
     ...body(player.x + (player.w - size) / 2, player.y + 17 + size / 2, size, size),
     vx: player.face * (heavy ? 385 : 480), timer: heavy ? 1.12 : 0.76,
-    color: player.overdrive > 0 ? '#ffdf79' : playerColors[player.i], heavy, owner: player.i,
+    color: player.overdrive > 0 ? '#ffdf79' : playerColors[player.i], heavy, special, owner: player.i,
   });
   player.firing = heavy ? 0.22 : 0.13;
   music.effect(heavy ? 'launch' : player.i === 0 ? 'shotOne' : 'shotTwo');
@@ -1054,6 +1105,7 @@ function updatePlayer(player, dt) {
   player.vx = (Number(Boolean(input.held & inputBits.right)) - Number(Boolean(input.held & inputBits.left))) * 272;
   if (player.vx && !player.dash) player.face = Math.sign(player.vx);
   player.dash = Math.max(0, player.dash - dt);
+  if (!player.dash) player.dashTrail = null;
   player.dashCooldown = Math.max(0, player.dashCooldown - dt);
   player.overdrive = Math.max(0, player.overdrive - dt);
   player.overdriveFlash = Math.max(0, player.overdriveFlash - dt);
@@ -1063,6 +1115,9 @@ function updatePlayer(player, dt) {
   if (wantsOverdrive) combat.overload(player);
   if (input.pressed & inputBits.dash) combat.startDash(player);
   if (player.dash > 0) {
+    const trail = player.dashTrail ??= [];
+    trail.unshift({ x: player.x, y: player.y });
+    if (trail.length > 4) trail.pop();
     player.vx = player.face * 640;
     player.vy = player.grounded ? 0 : -1300 * dt;
   } else if (player.grounded && !player.platform?.solid && player.platform?.gate === undefined &&
@@ -1099,7 +1154,7 @@ function updatePlayer(player, dt) {
   if (player.charge > 0) {
     player.charge -= dt;
     if (player.charge <= 0) {
-      launchShot(player, true);
+      launchShot(player, true, true);
       player.cooldown = Math.max(player.cooldown, 0.16);
     }
   }
@@ -1203,7 +1258,20 @@ function popRobot(robot) {
 }
 
 function awardPoints(owner, amount) {
+  const previous = score;
   score += amount;
+  if (!practice.checked && !carom.active() && Number.isFinite(lifeLimit) && !lan.isGuest()) {
+    const earned = Math.floor(score / 10000) - Math.floor(previous / 10000);
+    for (let i = 0; i < earned; i++) {
+      const recipient = players.filter(p => p.lives > 0 && Number.isFinite(p.lives))
+        .sort((a, b) => a.lives - b.lives || Number(b.i === owner) - Number(a.i === owner))[0];
+      if (!recipient) break;
+      recipient.lives++;
+      recipient.lifeCount = recipient.lifeFlash > 0 ? recipient.lifeCount + 1 : 1;
+      recipient.lifeFlash = 1.45;
+    }
+    if (earned) music.effect('oneUp');
+  }
   players[owner].points += amount;
 }
 
@@ -1244,6 +1312,7 @@ function startRoll(robot, player, direction, chain, passed = false) {
 
 function update(dt) {
   elapsed += dt;
+  for (const p of players) if (p.lifeFlash > 0) p.lifeFlash -= dt;
   terrain.step(dt);
   const swing = Math.sin(elapsed * 1.15);
   for (const platform of platforms) {
@@ -1334,6 +1403,7 @@ function update(dt) {
     return;
   }
   for (const player of activePlayers) {
+    // Solo el desplazamiento activo protege. La recarga no prolonga la evasión.
     if (player.shield > 0 || player.dash > 0) continue;
     if (terrain.hitPlayer(player) || combat.hitPlayer(player) ||
       robots.some(robot => robot.mode === 'walking' && robot.arrivesAt === undefined &&
@@ -1346,7 +1416,10 @@ function update(dt) {
       player.jumpBuffer = 0;
       player.charge = 0;
       music.effect('damage');
-      if (player.lives === 0) combat.startRescue(player);
+      if (player.lives === 0) {
+        player.dashTrail = null;
+        combat.startRescue(player);
+      }
     }
   }
   if (players.every(player => player.lives === 0)) {
@@ -1365,8 +1438,10 @@ function completeLevel() {
   }
   const nextIndex = levelIndex + 1;
   const nextRoom = () => {
-    loadLevel(nextIndex, players.map(player => Math.min(lifeLimit, player.lives + 1)),
+    const awards = players.map(({lifeFlash, lifeCount}) => ({lifeFlash, lifeCount}));
+    loadLevel(nextIndex, players.map(player => player.lives < lifeLimit ? player.lives + 1 : player.lives),
       players.map(player => player.energy), players.map(player => player.points));
+    players.forEach((player,i) => Object.assign(player, awards[i]));
     roomIntro();
   };
   if (nextIndex === levels.length) {
@@ -1446,6 +1521,7 @@ function frame(time) {
   }
   if (time >= nextDraw) {
     draw();
+    if (guide.open) fieldGuide.draw(time);
     nextDraw = interval ? time + interval - Math.min(interval, (time - nextDraw) % interval) : time;
   }
   requestAnimationFrame(frame);

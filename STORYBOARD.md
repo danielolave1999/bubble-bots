@@ -1,5 +1,9 @@
 # Bubble Bots · Guion visual de campaña
 
+## C11 · Tiempos de montaje
+
+El taller dura 11,8 s. La puerta ocupa 8,2 s con el cruce desde Fábrica y 4,6 s al entrar directamente. Los jefes tienen 3,6 s y las salas normales conservan 1,05 s. El cierre dura 16 s, con el abrazo a los 6,2 s y el epílogo a los 11,5 s. Estos tiempos sustituyen las estimaciones del guion.
+
 ## C01 · Continuidad
 
 La [ilustración oficial](assets/bots-manchita.png) establece la separación entre máquinas y raíces, la búsqueda en el Invernadero y el abrazo final. Manchita es el perro de Daniel y Daniela. La mancha amarilla aparece únicamente a la derecha de la imagen vista de frente. Ver [dirección artística](ART_DIRECTION.md).

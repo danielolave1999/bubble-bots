@@ -57,7 +57,7 @@ function drawPlayer(player) {
     ctx.translate(0, player.h * squash);
     ctx.scale(1 + squash, 1 - squash);
   }
-  ctx.globalAlpha = shield > 0 && Math.floor(shield * 14) % 2 ? 0.66 : 1;
+  if (shield > 0 && Math.floor(shield * 14) % 2) ctx.globalAlpha *= 0.66;
   if (botsArt.technician(ctx, player, clock, reduceMotion.matches)) {
     if (player.charge > 0) bubble(21, 20, 5 + (0.38 - player.charge) * 24, color);
     ctx.restore();
@@ -341,7 +341,35 @@ function draw() {
   } else {
     for (const shot of shots) bubble(shot.x + shot.w / 2, shot.y + shot.h / 2, shot.w / 2, shot.color);
   }
+  // Sobre ambas capas de burbujas. El radio físico permanece en 11.
+  for (const shot of shots) if (shot.special) {
+    ctx.save();
+    ctx.translate(shot.x + shot.w / 2, shot.y + shot.h / 2);
+    const shine = reduceMotion.matches || lightGraphics.checked ? 0 : Math.sin(clock * 18);
+    ctx.strokeStyle = '#66ffe9';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.stroke();
+    rect('#eaffff', -2, -7, 4, 14);
+    rect('#eaffff', -6, -2, 12, 4);
+    ctx.scale(Math.sign(shot.vx), 1);
+    for (const y of [-6, 4]) rect('#64ffdd', -22 + shine * 2, y, 8, 2);
+    ctx.restore();
+  }
   for (const robot of robots) {
+    if (robot.pulseUntil > clock) {
+      ctx.save();
+      const remaining = robot.pulseUntil - clock;
+      const quiet = reduceMotion.matches || lightGraphics.checked;
+      ctx.strokeStyle = robot.mode === 'trapped' ? '#fff1fb' : '#ff88ce';
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = quiet ? 0.85 : Math.min(1, remaining * 8);
+      ctx.beginPath();
+      ctx.arc(robot.x + robot.w/2, robot.y + robot.h/2, quiet ? 20 : 29 - 57*remaining, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.restore();
+    }
     const trapped = robot.mode === 'trapped';
     if (!trapped && robot.mode !== 'rolling') continue;
     const remaining = trapped ? robot.timer - combat.captureDuration + 0.22 : robot.passDelay;
@@ -361,6 +389,32 @@ function draw() {
       ctx.lineTo(20, 7);
     }
     ctx.stroke();
+    ctx.restore();
+  }
+  for (const player of players) {
+    if (!player.lives || !player.dash) continue;
+    ctx.save();
+    if (!reduceMotion.matches && !lightGraphics.checked) {
+      for (const index of [3, 1]) {
+        const point = player.dashTrail?.[index];
+        if (!point) continue;
+        ctx.globalAlpha = index === 3 ? 0.17 : 0.36;
+        drawPlayer({ ...player, ...point });
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.translate(player.x + player.w/2, player.y + 18);
+    ctx.scale(player.face, 1);
+    const tint = playerColors[player.i];
+    if (reduceMotion.matches) {
+      ctx.strokeStyle = tint;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-16,-20,32,40);
+    } else {
+      rect(tint,-30,-6,17,3);
+      rect(tint,-36,4,22,3);
+      rect('#fff',-21,4,7,2);
+    }
     ctx.restore();
   }
   for (const player of players) if (player.lives) drawPlayer(player);
@@ -421,6 +475,20 @@ function drawHud() {
     const points = String(player.points).padStart(6, '0');
     ctx.strokeText(points, x, 49);
     ctx.fillText(points, x, 49);
+    if (player.lifeFlash > 0) {
+      ctx.save();
+      ctx.translate(player.i ? width - 330 : 210, reduceMotion.matches ? 44 : 38 + player.lifeFlash * 5);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#ffdf79';
+      ctx.font = arcadeFont(22);
+      const label = player.lifeCount > 1 ? '+' + player.lifeCount + ' UP!' : '1-UP!';
+      ctx.strokeText(label, 26, 0);
+      ctx.fillText(label, 26, 0);
+      ['0110110','1111111','1111111','0111110','0011100','0001000'].forEach((row, j) => {
+        for (let k = 0; k < row.length; k++) if (row[k] === '1') rect('#ff739c', k*3, j*3-16, 3, 3);
+      });
+      ctx.restore();
+    }
   }
   ctx.textAlign = 'center';
   ctx.fillStyle = accent;

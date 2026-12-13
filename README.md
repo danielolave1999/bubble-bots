@@ -60,7 +60,9 @@ Las dos etapas usan un tablero lateral de 1280 × 648. Dispara para atrapar a un
 
 Pulsa Saltar justo antes de caer encima de una burbuja atrapada para rebotar. En **Cintas de carga**, el módulo magnético hace que tu siguiente burbuja lanzada suba al tocar una cinta. La **Guía de juego** muestra el reto opcional de la sala, que otorga 300 puntos al completarse. La cuenta de alerta indica cuánto falta para que los robots se aceleren.
 
-Usa el impulso para atravesar un peligro durante un instante y baja por las plataformas para cambiar de ruta. El tiro cargado de J1 atraviesa escudos. J2 puede elevar una burbuja rodante o usar su pulso para aturdir robots, aplicar cobertura y desactivar proyectiles cercanos. Las capturas, cadenas y celdas llenan la barra de sobrecarga. Actívala al 100 % para lanzar una onda que atrapa robots y limpia proyectiles cercanos, seguida de siete segundos de disparos pesados. En práctica, ambos jugadores empiezan con la barra llena.
+En **Menú → Manual** tienes nueve demostraciones. Desde la portada puedes abrir ejercicios con **Practicar**. En el menú, usa LB y RB para cambiar de pestaña. En Manual y Medallas, usa la cruceta y el botón inferior para seleccionar.
+
+Usa el impulso para atravesar un peligro durante un instante y baja por las plataformas para cambiar de ruta. El tiro cargado de J1 atraviesa escudos. Daniela puede elevar una burbuja rodante o usar su pulso para capturar al escudo amarillo más cercano, aturdir al grupo y desactivar proyectiles. La sobrecarga cubre la mitad de la resistencia de un guardián. Las capturas, cadenas y celdas llenan la barra de sobrecarga. Actívala al 100 % para lanzar una onda que atrapa robots y limpia proyectiles cercanos, seguida de siete segundos de disparos pesados. En práctica, ambos jugadores empiezan con la barra llena.
 
 ### Etapa 1 · Fábrica
 
@@ -91,6 +93,8 @@ Cada jugador tiene un marcador de color en el tablero. Los núcleos de Fábrica 
 En **Menú → Medallas** se guardan el mejor tiempo, la mejor cadena y el reto cumplido de cada sala, con registros separados para solo y cooperativo.
 
 Los enemigos sueltan donas, batidos y tostadas de 75, 125 y 175 puntos. Los guardianes dejan un trofeo de 325. Al despejar la sala aparecen tres premios mayores de 150, 250 y 400 puntos. Las salas con jefe añaden un trofeo de 600. Al recoger todos los premios de sala o cumplirse siete segundos, la campaña avanza con una transición. La ronda de premios suma al marcador y no cuenta para la medalla de tiempo.
+
+**1-UP!** Cada 10.000 puntos del equipo en campaña o inicio libre dan una vida. En cooperativo la recibe el técnico activo con menos vidas. En empate la recibe quien anotó. Se conservan las vidas extra al cambiar de sala. En práctica y con vidas infinitas no hay 1-UP. Las primeras 20 intercepciones por sala dan 25 puntos cada una. Las siguientes mantienen la carga de energía.
 
 En **Menú → Partida → Vidas por jugador** puedes elegir 3, 5, 10, 20, 50 o vidas infinitas. La campaña empieza con esa cantidad y recuperas una vida al avanzar de nivel, hasta el límite elegido. En red decide el anfitrión. El resumen muestra los puntos, el mejor combo de la partida y el récord guardado localmente por el navegador.
 

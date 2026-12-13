@@ -219,6 +219,226 @@ window.addEventListener('load', async () => {
         (samples[0][1] - samples[1][1]).toFixed(3) + ' s');
     }
     loadLevel(0, [3, 0]);
+    { // P28
+      const mode = playMode.value;
+      practice.checked = false;
+      playMode.value = 'coop';
+      lifeLimit = 3;
+      loadLevel(0,[3,3]);
+      score = 9999;
+      awardPoints(1,1);
+      check(players[1].lives === 4, '1-UP empate');
+      awardPoints(1,20001);
+      check(players[0].lives === 4 && players[1].lives === 5, 'Umbrales múltiples');
+      draw();
+      const frame = JSON.parse(JSON.stringify(networkFrame(), (k,v) => k === 'platform' ? undefined : v));
+      applyNetworkFrame(frame);
+      applyNetworkFrame(frame);
+      check(players[1].lives === 5, 'Estado duplicado');
+      for (let i = 0; i < 30; i++) {
+        combat.view().bolts.push({ x:0,y:0,w:10,h:10,ttl:1,color:'#fff' });
+        combat.intercept({ x:0,y:0,w:10,h:10,owner:0 });
+      }
+      check(score === 30501, 'Intercepciones repetibles');
+      practice.checked = true;
+      awardPoints(0,10000);
+      check(players[0].lives === 4,'Práctica');
+      score = 0;
+      playMode.value = mode;
+    }
+    loadLevel(0,[3,0]);
+    { // P29
+      const p = players[0];
+      robots = [makeRobot(p.x+80,610,-1,'shield'),makeRobot(p.x+40,610,-1,'shield'),makeRobot(p.x,610,1,'boss')];
+      combat.pulse(p);
+      check(robots[1].mode === 'trapped' && robots[0].coating === 1 && robots[2].hp === 6,'Pulso selectivo');
+    }
+    loadLevel(0,[3,0]);
+    { // P30
+      launchShot(players[0],true,true);
+      launchShot(players[0],true);
+      check(shots[0].special && shots[0].w === 22 && Math.abs(shots[0].vx) === 385 && !shots[1].special,'Tiro cargado');
+      draw();
+    }
+    loadLevel(0,[3,0]);
+    { // P31
+      const p = players[0];
+      robots = [makeRobot(p.x+40,610,-1,'hopper'),makeRobot(p.x+200,610,-1)];
+      combat.pulse(p);
+      check(robots[0].pulseUntil > clock && !robots[1].pulseUntil,'Límite del impacto');
+      draw();
+    }
+    loadLevel(0,[3,0]);
+    { // P32
+      const mode = playMode.value;
+      for (const i of [0,1]) {
+        playMode.value = 'solo-' + (i+1);
+        loadLevel(0,[3,3]);
+        const p = players[i];
+        robots = [makeRobot(p.x,610,1,'piston')];
+        pressed.add(controls[0][5]);
+        for (let step=0; step<11; step++) {
+          robots[0].x = p.x;
+          tick();
+          check(p.lives === 3 && p.dash > 0,'Impulso activo ' + i + '/' + step);
+        }
+        robots[0].x = p.x;
+        pressed.add(controls[0][5]);
+        tick();
+        check(p.dash === 0 && p.lives === 2 && p.dashCooldown > 0 && p.shield === 1.5,'Fin del impulso');
+      }
+      playMode.value = mode;
+    }
+    loadLevel(0,[3,0]);
+    { // P33
+      const p = players[0];
+      combat.startDash(p);
+      for (let step=0;step<5;step++) updatePlayer(p,physicsStep);
+      check(p.dashTrail.length === 4,'Historial acotado');
+      draw();
+      for (let step=0;step<7;step++) updatePlayer(p,physicsStep);
+      check(!p.dashTrail,'Limpieza de estela');
+    }
+    loadLevel(0,[3,0]);
+    { // P34
+      for (const kind of ['piston','dona']) {
+        const p = players[0];
+        p.energy = 100;
+        p.overdrive = 0;
+        const r = makeRobot(p.x+40,610,-1,kind);
+        robots = [r];
+        combat.overload(p);
+        check(r.mode === 'walking' && r.coating === (kind === 'piston' ? 4 : 5),'Sobrecarga en guardián');
+        for(let j=0;j<r.capacity/2;j++) combat.hitByShot(r,{owner:0,color:'#fff',vx:480});
+        check(r.mode === 'trapped','Guardián capturable');
+      }
+    }
+    loadLevel(0,[3,0]);
+    { // P35
+      for (const room of [2,3,4,8,9,10]) {
+        loadLevel(room,[3,0]);
+        const deck = platforms.find(p => p.sentry);
+        const r = makeRobot(deck.x + 70,deck.y,1,room<5?'piston':'dona');
+        const p = players[0];
+        p.x = deck.x + 180; p.y = deck.y - p.h;
+        let distance = 0;
+        for (let j=0;j<720;j++) {
+          const x = r.x;
+          combat.walk(r,physicsStep);
+          distance += Math.abs(x-r.x);
+          check(r.x >= deck.x && r.x+r.w <= deck.x+deck.w && r.y+r.h <= deck.y+1,'Borde '+room);
+        }
+        check(distance>20,'Guardián inmóvil '+room);
+      }
+    }
+    loadLevel(0,[3,0]);
+    { // P36
+      for (const [room,counts] of [[3,'7,6'],[4,'7,8,8'],[9,'6,7'],[10,'6,8,9']]) {
+        const level = levels[room];
+        check(level.ascent.map(a=>a.robots.length).join() === counts,'Distribución '+room);
+        for (const wave of level.ascent) for (const [x,y] of wave.robots) {
+          check(level.platforms.some(p=>p.y===y && x>=p.x && x+30<=p.x+p.w),'Apoyo '+room+' '+x+' '+y);
+        }
+      }
+    }
+    loadLevel(0,[3,0]);
+    { // C11
+      check([0,1,2].map(p=>presentation.storyDuration(p)).join() === '11.8,8.2,16','Duración narrativa');
+    }
+    loadLevel(0,[3,0]);
+    { // A11
+      const data = { total:27000, best:6, fresh:true, metrics:{time:90,chain:5,challenge:true}, bonus:400, objective:'Prueba' };
+      arcadeUI.celebrate(data);
+      check(document.querySelectorAll('.prize-ribbon canvas').length === 4 && document.querySelector('#celebration').textContent.includes('+400'),'Premios');
+      arcadeUI.celebrate(null);
+    }
+    loadLevel(0,[3,0]);
+    { // A12
+      renderMedals();
+      const medals = document.querySelectorAll('#medal-results button');
+      check(medals.length === 36,'Colección');
+      medals[35].click();
+      check(document.querySelector('#medal-detail').textContent.includes(levels[11].name),'Detalle');
+    }
+    loadLevel(0,[3,0]);
+    { // A13
+      const manual = document.querySelector('#menu-manual');
+      const before = JSON.stringify(localStorage);
+      manual.hidden = false;
+      for(let i=0;i<9;i++) {
+        fieldGuide.show(i);
+        fieldGuide.draw(performance.now()+1600);
+        check(document.querySelector('#lesson-name').textContent.startsWith(String(i+1)),'Lección '+i);
+      }
+      fieldGuide.show(0);
+      manual.hidden = true;
+      check(before === JSON.stringify(localStorage),'Manual sin guardado');
+    }
+    loadLevel(0,[3,0]);
+    { // A14
+      const mode = playMode.value;
+      practice.checked = false;
+      playMode.value = 'solo-1';
+      loadLevel(0,[3,0]);
+      lifeLimit = 3;
+      score = 9999;
+      awardPoints(0,1);
+      const oldMedals = localStorage.getItem(medalKey());
+      completeLevel();
+      presentation.complete();
+      presentation.complete();
+      check(players[0].lives === 4 && players[0].lifeFlash > 0,'Conservar vida extra');
+      if(oldMedals === null) localStorage.removeItem(medalKey());
+      else localStorage.setItem(medalKey(),oldMedals);
+      practice.checked = true;
+      playMode.value = mode;
+      score = 0;
+    }
+    loadLevel(0,[3,0]);
+    { // P37
+      const original = playMode.value;
+      const initial = startingLives.value;
+      practice.checked = false;
+      for (const mode of ['solo-1','solo-2','coop']) {
+        playMode.value = mode;
+        for (const setting of ['3','5','10','20','50','unlimited']) {
+          startingLives.value = setting;
+          reset();
+          const i = mode === 'solo-2' ? 1 : 0;
+          awardPoints(i,9999);
+          check(players[i].lives === lifeLimit,'Antes del umbral');
+          awardPoints(i,1);
+          check(players[i].lives === lifeLimit+1 && !!players[i].lifeFlash === Number.isFinite(lifeLimit),'Vida '+setting);
+          reset();
+          check(!score && !players[i].lifeFlash && players[i].lives === lifeLimit,'Reinicio '+mode);
+        }
+        for (const room of [2,8]) {
+          loadLevel(room,[3,3]);
+          const r = robots.find(r=>combat.guardian(r.kind));
+          robots = [r];
+          for (const p of players) {
+            p.x = r.x - 110 + p.i*10;
+            p.y = r.y + r.h - p.h;
+            p.face = 1;
+          }
+          keys.add(controls[0][3]);
+          keys.add(controls[1][3]);
+          for (let n=0;n<400 && r.mode==='walking';n++) tick();
+          keys.clear();
+          const shooter = players.find(p=>p.lives);
+          shooter.x = r.x-26;
+          check(combat.launchNearby(shooter),'Captura del guardián '+mode);
+          for(let n=0;n<400 && robots.includes(r);n++) tick();
+          check(r.mode==='gone','Derrota del guardián '+room);
+        }
+      }
+      playMode.value = original;
+      startingLives.value = initial;
+      practice.checked = true;
+      reset();
+      log('P28–P37 · Vidas, habilidades, guardianes y ascensos · C11 y A11–A14');
+    }
+    loadLevel(0,[3,0]);
     const victim = players[0];
     robots = [makeRobot(victim.x, 610, 1)];
     tick();
@@ -613,7 +833,7 @@ window.addEventListener('load', async () => {
     log('P03 · práctica sin guardado, 12 inicios libres y desbloqueo de campaña');
     writeLocal('bubble-bots-record', 990);
     renderMedals();
-    const medalCount = document.querySelectorAll('#medal-results td.earned').length;
+    const medalCount = document.querySelectorAll('#medal-results button.earned').length;
     check(medalCount > 0 && document.querySelector('#medal-progress').textContent ===
       medalCount + ' / 36 medallas', 'Total de medallas');
     check(document.querySelector('#legacy-records').textContent.includes('990'), 'Histórico');

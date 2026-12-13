@@ -9,10 +9,10 @@ const ascentLayouts = (() => {
       medalTime: 142,
       ascent: [
         { y: 190, name: 'Válvulas bajas', color: '#ffb477', robots: [
-          [170, 610, 1], [1095, 610, -1, 'shield'], [568, 514, 1, 'hopper'], [300, 402, 1], [860, 301, -1, 'turret'],
+          [170, 610, 1], [1095, 610, -1, 'shield'], [568, 514, 1, 'hopper'], [300, 402, 1], [993, 405, -1], [143, 301, 1], [860, 301, -1, 'turret'],
         ] },
         { y: -230, name: 'Pistón de presión', color: '#ff83bb', robots: [
-          [225, 190, 1, 'shield'], [1030, 190, -1, 'hopper'], [398, 84, 1], [874, -23, -1, 'turret'], [610, -130, -1, 'piston'],
+          [225, 190, 1, 'shield'], [1030, 190, -1, 'hopper'], [398, 84, 1], [1020, 85, -1], [874, -23, -1, 'turret'], [610, -130, -1, 'piston'],
         ] },
       ],
       decks: [
@@ -38,10 +38,10 @@ const ascentLayouts = (() => {
       ascent: [
         { y: 190, name: 'Depósito de lluvia', color: '#85f0e4', robots: [
           [165, 610, 1, 'snail'], [1085, 610, -1, 'seed'], [506, 507, -1, 'snapper'],
-          [320, 403, 1, 'fungus'], [973, 297, -1, 'seed'],
+          [320, 403, 1, 'fungus'], [973, 297, -1, 'seed'], [173, 298, 1, 'seed'],
         ] },
         { y: -230, name: 'Vivero suspendido', color: '#da9bfd', robots: [
-          [159, 190, 1, 'seed'], [1074, 190, -1, 'snail'], [302, 83, 1, 'snapper'],
+          [159, 190, 1, 'seed'], [1074, 190, -1, 'snail'], [302, 83, 1, 'snapper'], [1056, 84, -1, 'seed'], [580, -23, 1, 'seed'],
           [910, -23, -1, 'fungus'], [616, -132, -1, 'dona'],
         ] },
       ],
@@ -65,14 +65,14 @@ const ascentLayouts = (() => {
       spawns: [358, 898],
       ascent: [
         { y: checkpoints[0], name: 'Calderas', color: '#ffad58', robots: [
-          [187, 610, 1], [1048, 610, -1], [410, 515, 1, 'shield'], [872, 409, -1, 'hopper'], [638, 303, -1, 'turret'],
+          [187, 610, 1], [1048, 610, -1], [410, 515, 1, 'shield'], [872, 409, -1, 'hopper'], [638, 303, -1, 'turret'], [177, 304, 1], [1060, 304, -1],
         ] },
         { y: checkpoints[1], name: 'Eje de carga', color: '#ff81c8', robots: [
-          [192, 190, 1], [1084, 190, -1, 'shield'], [260, 87, 1, 'hopper'], [562, -18, 1],
+          [192, 190, 1], [1084, 190, -1, 'shield'], [260, 87, 1, 'hopper'], [562, -18, 1], [956, 87, -1], [136, -14, 1],
           [946, -124, -1, 'shield'], [260, -124, 1, 'turret'],
         ] },
         { y: checkpoints[2], name: 'Baliza de la grúa', color: '#fff082', robots: [
-          [166, -230, 1, 'shield'], [1085, -230, -1, 'shield'], [466, -333, 1], [744, -333, -1],
+          [166, -230, 1, 'shield'], [1085, -230, -1, 'shield'], [466, -333, 1], [744, -333, -1], [1110, -326, -1],
           [230, -439, 1, 'turret'], [962, -439, -1, 'turret'], [628, -546, 1, 'piston'],
         ] },
       ],
@@ -104,15 +104,15 @@ const ascentLayouts = (() => {
       ascent: [
         { y: checkpoints[0], name: 'Raíces bajas', color: '#98ed83', robots: [
           [160, 610, 1, 'seed'], [1103, 610, -1, 'snail'], [307, 504, 1, 'snapper'],
-          [710, 400, -1, 'seed'], [1032, 300, -1, 'fungus'],
+          [710, 400, -1, 'seed'], [943, 504, -1, 'seed'], [1032, 300, -1, 'fungus'],
         ] },
         { y: checkpoints[1], name: 'Polen nocturno', color: '#d69cf7', robots: [
           [296, 190, 1, 'snail'], [1014, 190, -1, 'seed'], [227, 87, 1, 'fungus'], [929, 91, -1, 'snapper'],
-          [630, -17, 1, 'seed'], [281, -123, 1, 'fungus'],
+          [630, -17, 1, 'seed'], [350, -17, 1, 'seed'], [989, -125, -1, 'seed'], [281, -123, 1, 'fungus'],
         ] },
         { y: checkpoints[2], name: 'Faro de cristal', color: '#79f2dc', robots: [
           [139, -230, 1, 'snail'], [1106, -230, -1, 'snapper'], [260, -334, 1, 'seed'],
-          [889, -334, -1, 'fungus'], [570, -440, 1, 'snapper'], [774, -546, -1, 'dona'],
+          [889, -334, -1, 'fungus'], [570, -440, 1, 'snapper'], [170, -436, 1, 'seed'], [810, -440, -1, 'seed'], [774, -546, -1, 'dona'],
           [291, -545, 1, 'seed'],
         ] },
       ],

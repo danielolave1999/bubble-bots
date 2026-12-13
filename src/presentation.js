@@ -136,27 +136,27 @@ const presentation = (() => {
   const scripts = [
     [
       { at: 0, shot: 'workshop', speaker: 1, text: 'Manchita, ¿otra burbuja?' },
-      { at: 3.4, sound: 'bubblePop', speaker: 0, text: '¡Manchita! ¡La puerta se cerró!' },
-      { at: 6.4, sound: 'manchita', speaker: 1, text: 'Hay otro camino. ¡Vamos a rescatarlo!' },
+      { at: 4.1, sound: 'bubblePop', speaker: 0, text: '¡Manchita! ¡La puerta se cerró!' },
+      { at: 7.8, sound: 'manchita', speaker: 1, text: 'Hay otro camino. ¡Vamos a rescatarlo!' },
     ],
     [
       { at: 0, shot: 'gate', speaker: 0, text: '¡Se abrió la puerta de servicio!' },
-      { at: 2.6, sound: 'manchita', speaker: 1, text: '¡Ahí está! Sigamos por el Invernadero.' },
+      { at: 3.6, sound: 'manchita', speaker: 1, text: '¡Ahí está! Sigamos por el Invernadero.' },
     ],
     [
       { at: 0, shot: 'search', speaker: 1, text: 'Espera… ¿Manchita?' },
-      { at: 2.6, shot: 'search', sound: 'manchita', speaker: 0, text: '¡Ahí estás, pequeño!' },
-      { at: 5.2, speaker: 1, text: 'De nuevo juntos, Manchita.' },
-      { at: 10, shot: 'home', speaker: 0, text: 'Esta vez la atrapamos nosotros.' },
+      { at: 3.1, shot: 'search', sound: 'manchita', speaker: 0, text: '¡Ahí estás, pequeño!' },
+      { at: 6.2, speaker: 1, text: 'De nuevo juntos, Manchita.' },
+      { at: 11.5, shot: 'home', speaker: 0, text: 'Esta vez la atrapamos nosotros.' },
     ],
   ];
   const greenhouseEntry = scripts[1][1].at;
-  const storyDuration = panel => [9.8, greenhouseEntry + 3.6, 14][panel];
+  const storyDuration = panel => [11.8, greenhouseEntry + 4.6, 16][panel];
 
   function drawSearch(time) {
     const still = reduceMotion.matches || lightGraphics.checked;
-    const found = time >= 2.6;
-    const approach = still ? Number(found) : Math.max(0, Math.min(1, (time - 2.6) / 1.7));
+    const found = time >= scripts[2][1].at;
+    const approach = still ? Number(found) : Math.max(0, Math.min(1, (time - scripts[2][1].at) / 2.15));
     const room = levels.at(-1);
     scenery.drawBackground(room, 0);
     rect(found ? '#ffce6520' : '#10102b80', 0, 0, width, height);
@@ -228,7 +228,7 @@ const presentation = (() => {
       else caption('♥', 232, 38, '#ffa5d3');
       return;
     }
-    const progress = Math.min(1, Math.max(0, (t - 0.5) / 2.6));
+    const progress = Math.min(1, Math.max(0, (t - 0.5) / 3.3));
     if (progress > 0) bubble(449 + 191 * progress, 309 - Math.sin(progress * Math.PI) * 104 - progress * 60,
       9 + progress * 20, playerColors[0]);
     if (!still && t > 2.98) {

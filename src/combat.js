@@ -8,8 +8,8 @@ const combat = (() => {
     piston: '#ffad56', dona: '#f7a7ff',
   };
   const guardians = {
-    piston: { name: 'Pistón Chueco', width: 48, height: 47, capacity: 4 },
-    dona: { name: 'Doña Espora', width: 52, height: 49, capacity: 5 },
+    piston: { name: 'Pistón Chueco', width: 48, height: 47, capacity: 14 },
+    dona: { name: 'Doña Espora', width: 52, height: 49, capacity: 20 },
   };
   const lootValues = [75, 125, 175, 325];
   const bonusValues = [150, 250, 400, 600];
@@ -24,6 +24,7 @@ const combat = (() => {
   const moduleBay = { x: 238, y: 388, w: 20, h: 20 };
   const captureDuration = 5.5;
   let time, bolts, cells, combo, roomChain, challengeComplete, passedBossHits, moduleReturnsAt;
+  let paidBlocks;
   let hitLabels, rescue, rescued, bonus, lootIndex, relayDone;
 
   function reset() {
@@ -40,16 +41,20 @@ const combat = (() => {
     rescue = null;
     rescued = false;
     bonus = null;
-    lootIndex = 0;
+    lootIndex = paidBlocks = 0;
     greenhouse.reset();
     bosses.reset();
+  }
+
+  function objective(level) {
+    const alternatives = challenges[level.id];
+    return level.challenge ?? (isSolo() ? alternatives[1] ?? alternatives[0] : alternatives[0]);
   }
 
   function challengeStatus() {
     if (carom.active()) return carom.goal;
     const level = levels[levelIndex];
-    const alternatives = challenges[level.id];
-    const description = level.challenge ?? (isSolo() ? alternatives[1] ?? alternatives[0] : alternatives[0]);
+    const description = objective(level);
     const relay = level.id !== 'assembly' ? '' : relayDone ? '\n★ Doble relevo conseguido'
       : '\nOpcional · Doble relevo · Activa otras dos burbujas con un solo lanzamiento.';
     return `${challengeComplete ? 'Reto cumplido' : 'Reto pendiente'} · ${description}${relay}`;
@@ -305,6 +310,7 @@ const combat = (() => {
       }
       robot.attack = 2.85;
       robot.recovery = 0.7;
+      robot.retreat = -robot.direction;
       burst(robot, hitColors.dona, 13, true);
       music.effect('quench');
     } else if (robot.kind === 'shield') {
@@ -350,9 +356,22 @@ const combat = (() => {
       robot.windup -= dt;
       if (robot.windup <= 0) fireAttack(robot);
     } else if (guardians[kind]) {
+      const deck = robot.platform;
+      if (deck?.sentry) {
+        const left = deck.x + 12, right = deck.x + deck.w - robot.w - 12;
+        if (kind === 'piston' && !robot.recovery) {
+          robot.patrolDir ??= robot.direction;
+          if (robot.x <= left || robot.x >= right) robot.patrolDir = robot.x <= left ? 1 : -1;
+          robot.vx = 42 * robot.patrolDir;
+        } else if (kind === 'dona' && robot.recovery && robot.retreat) {
+          if (robot.x <= left || robot.x >= right) robot.retreat = robot.x <= left ? 1 : -1;
+          robot.vx = robot.retreat * 68;
+        }
+      }
       if (target && target.gap < 470) {
         robot.direction = Math.sign(target.dx) || robot.direction;
         if (robot.attack <= 0 && robot.grounded && Math.abs(target.dy) < 120) {
+          robot.vx = 0;
           markAttack(robot, target.dx, 0, kind === 'piston' ? 0.85 : 0.94);
         }
       }
@@ -416,7 +435,7 @@ const combat = (() => {
         const side = Math.sign(robot.x + robot.w / 2 - player.x - player.w / 2) || player.face;
         startRoll(robot, player, side, chain);
       } else if (robot.mode === 'walking') {
-        capture(robot, color, true, robot.capacity);
+        capture(robot, color, true, guardians[robot.kind] ? robot.capacity / 2 : robot.capacity);
       }
     }
     clearBolts(player, 155);
@@ -427,7 +446,7 @@ const combat = (() => {
 
   function capture(robot, color, heavy, strength) {
     robot.coating += strength;
-    robot.coatTimer = 2.9;
+    robot.coatTimer = 2.0;
     robot.stunned = Math.max(robot.stunned, 0.17);
     robot.windup = 0;
     burst(robot, color, 6);
@@ -476,11 +495,14 @@ const combat = (() => {
   function pulse(player) {
     const color = playerColors[player.i];
     let hits = 0;
+    const shield = robots.filter(r => r.kind === 'shield' && r.mode === 'walking' && r.arrivesAt === undefined)
+      .sort((a,b) => gap(player,a,1.25) - gap(player,b,1.25))[0];
     for (const robot of robots) {
       if (robot.mode !== 'walking' || robot.arrivesAt !== undefined || isBossKind(robot.kind)) continue;
       if (gap(player, robot, 1.25) > 115) continue;
-      if (capture(robot, color, false, 1)) charge(player, 8);
+      if (capture(robot, color, false, robot === shield ? 2 : 1)) charge(player, 8);
       robot.stunned = 0.72;
+      robot.pulseUntil = clock + 0.24;
       hits++;
     }
     clearBolts(player, 126);
@@ -649,7 +671,11 @@ const combat = (() => {
     bolt.ttl = 0;
     burst(bolt, bolt.color, 5);
     charge(players[shot.owner], 5);
-    awardPoints(shot.owner, 25);
+    // Los proyectiles reaparecen sin límite. La defensa sigue cargando energía.
+    if (paidBlocks < 20) {
+      paidBlocks++;
+      awardPoints(shot.owner, 25);
+    }
     music.effect('hit');
     return true;
   }
@@ -932,7 +958,7 @@ const combat = (() => {
     view, show,
     guardian: kind => guardians[kind], hitGuardian, dropReward,
     hitByShot, addHit, reflect, step, intercept, hitPlayer, draw, drawHud, comboLabel,
-    nearbyBubble, launchNearby, bounce, curveOnBelt, checkChallenge, challengeStatus, roomMetrics, startRescue,
+    nearbyBubble, launchNearby, bounce, curveOnBelt, checkChallenge, objective, challengeStatus, roomMetrics, startRescue,
     scorePopup, beginBonus, stepBonus, bonusSummary,
     bonusActive: () => bonus?.left > 0 };
 })();

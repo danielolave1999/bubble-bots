@@ -58,7 +58,7 @@ const ascent = (() => {
       if (!player.lives || player.y + player.h <= gate.y + 1) continue;
       const offset = leader.x < width / 2 ? 72 : -72;
       Object.assign(player, { x: leader.x + offset, y: gate.y - player.h, vy: 0,
-        vx: 0, shield: Math.max(player.shield, 1.5), dash: 0, dropTimer: 0,
+        vx: 0, shield: Math.max(player.shield, 1.5), dash: 0, dashTrail: null, dropTimer: 0,
         grounded: true, platform: null });
       burst(player, playerColors[player.i], 16, true);
     }

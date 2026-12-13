@@ -1,6 +1,6 @@
 # Bubble Bots · Propuesta de refinamiento arcade
 
-13 de diciembre de 2026 · Pendiente de aprobación. Cada valor es experimental. Se conserva P27 por separado hasta comprobar que alguien aprendió y repitió una técnica.
+13 de diciembre de 2026 · Secuencia aprobada. Consultar [resultados de P37](arcade/REVISION.md). Cada valor es experimental. Se conserva P27 por separado hasta comprobar que alguien aprendió y repitió una técnica.
 
 ## Punto de partida
 

@@ -1,10 +1,10 @@
 # Bubble Bots · Plan de parches y bitácora
 
-**Último hito** · A10 — Revisión local de arte e historia
+**Último hito** · P37 · Referencia local superada
 
-**Siguiente** · Aprobar el [plan de refinamiento arcade](docs/REFINAMIENTO.md) antes de P28. Se mantienen las [pruebas físicas y de experiencia](docs/arte/REVISION.md) y la condición de aprendizaje de P27.
+**Siguiente** · Jugar la campaña refinada y completar las pruebas físicas de arte, controles y LAN.
 
-**Jugabilidad** · P26 completado. P27 sigue pendiente de la prueba de aprendizaje de fase 6.
+**Jugabilidad** · P28–P37 implementados en local. [Resultados y comparativas](docs/arcade/REVISION.md). P27 sigue pendiente de la prueba de aprendizaje de fase 6.
 
 **Respaldo anterior a P22** · [GitHub · 84ef913](https://github.com/danielolave1999/bubble-bots/commit/84ef9135acc95652c9a003a7608433fc2073d411). V01 y V02, 44 archivos comprobados.
 
@@ -123,27 +123,27 @@ Consultar [dirección artística](ART_DIRECTION.md), [guion visual](STORYBOARD.m
 | A09 | Por validar | Integración sonora. Probar mezcla, silencio y motivo de Manchita. |
 | A10 | Por validar | Revisión integral en ambos mundos, todos los modos y equipos físicos. |
 
-## Refinamiento arcade · propuesta independiente de P27
+## Refinamiento arcade · línea independiente de P27
 
-Todos los parches esperan aprobación. [Referencia, riesgos y criterios de aceptación](docs/REFINAMIENTO.md).
+Secuencia aprobada. [Respaldo previo · a908c41](https://github.com/danielolave1999/bubble-bots/commit/a908c411abb4f677333624aea39cc6e938008fb2) con 128 archivos cotejados. [Referencia, riesgos y criterios de aceptación](docs/REFINAMIENTO.md).
 
 | Parche | Estado | Objetivo |
 |---|---|---|
-| P28 | Propuesto | Una vida por cada 10.000 puntos del equipo. |
-| P29 | Propuesto | Igualar la captura del escudo amarillo con un uso. |
-| P30 | Propuesto | Distinguir el disparo especial de Daniel. |
-| P31 | Propuesto | Mostrar los impactos del pulso de Daniela. |
-| P32 | Propuesto | Verificar los límites de protección del impulso. |
-| P33 | Propuesto | Estela durante el desplazamiento. |
-| P34 | Propuesto | Resistencia de Pistón Chueco y Doña Espora. |
-| P35 | Propuesto | Movilidad diferenciada de guardianes. |
-| P36 | Propuesto | Distribuir refuerzos en cuatro ascensos. |
-| C11 | Propuesto | Ampliar los momentos narrativos principales. |
-| A11 | Propuesto | Celebración del rescate y resultados. |
-| A12 | Propuesto | Vitrina de medallas por mundo. |
-| A13 | Propuesto | Manual con demostraciones y práctica. |
-| A14 | Propuesto | Revisar la lectura de las demás pantallas. |
-| P37 | Propuesto | Comparar el balance conjunto y documentar pendientes. |
+| P28 | Por validar | Una vida por cada 10.000 puntos del equipo. |
+| P29 | Por validar | Igualar la captura del escudo amarillo con un uso. |
+| P30 | Por validar | Distinguir el disparo especial de Daniel. |
+| P31 | Por validar | Mostrar los impactos del pulso de Daniela. |
+| P32 | Por validar | Verificar los límites de protección del impulso. |
+| P33 | Por validar | Estela durante el desplazamiento. |
+| P34 | Por validar | Resistencia de Pistón Chueco y Doña Espora. |
+| P35 | Por validar | Movilidad diferenciada de guardianes. |
+| P36 | Por validar | Distribuir refuerzos en cuatro ascensos. |
+| C11 | Por validar | Ampliar los momentos narrativos principales. |
+| A11 | Por validar | Celebración del rescate y resultados. |
+| A12 | Por validar | Vitrina de medallas por mundo. |
+| A13 | Por validar | Manual con demostraciones y práctica. |
+| A14 | Por validar | Revisar la lectura de las demás pantallas. |
+| P37 | Por validar | Comparar el balance conjunto y documentar pendientes. |
 
 ## Repetir la prueba local
 
@@ -204,3 +204,18 @@ Ejecutar `node tests/referencia.cjs` desde la raíz con Node 22 y Chrome o Edge.
 | 2026-12-13 | A09 | Tres notas del tema de historia en las pistas narrativas. Pulsación local para pestañas y equipo. Chrome registró 392, 523 y 659 Hz y silencio con efectos desactivados. Referencia y LAN local correctas. Pendiente escucha en altavoces y audífonos. | A10 · Revisión integral |
 | 2026-12-13 | A10 | Pruebas de referencia, seis pestañas en siete tamaños, pantalla completa, mando simulado, álbum y reconexión de J2 durante la historia en un PC. [Capturas y resultados](docs/arte/REVISION.md). | Pruebas físicas, valoración del ritmo y aprendizaje de una técnica antes de P27. |
 | 2026-12-13 | Plan arcade | Daniel completó la campaña con unos 27.000 puntos. Respaldo local de 127 archivos verificado con SHA-256. Referencia y pruebas temporales en Chrome sobre escudo, vidas, impulso y guardianes. Sin cambios de juego. | Aprobación de la secuencia. P27 sigue pendiente. |
+| 2026-12-13 | P28 | 1-UP compartido, excedente entre salas y máximo de 20 intercepciones puntuadas por sala. Referencia y umbrales en Chrome. | P29 |
+| 2026-12-13 | P29 | Pulso de Daniela captura el escudo más cercano. Segundo escudo con 1 de 2 y jefe intacto. | P30 |
+| 2026-12-13 | P30 | Corona turquesa, destello y estela exclusivos del tiro cargado. Colisión de 22 px. | P31 |
+| 2026-12-13 | P31 | Anillo rosa de impacto parcial y blanco de captura durante 0,24 s. Sin pausa. | P32 |
+| 2026-12-13 | P32 | Pulsación real simulada en ambos técnicos. Once pasos protegidos y daño al terminar sobre Pistón. | P33 |
+| 2026-12-13 | P33 | Dos siluetas con posiciones reales, trazos en ligero y contorno en movimiento reducido. | P34 |
+| 2026-12-13 | P34 | Pistón 8 y Doña 10. La sobrecarga aporta media resistencia. Capturas comprobadas. | P35 |
+| 2026-12-13 | P35 | Patrulla de Pistón y retirada de Doña tras el ataque. Seis plataformas verificadas en simulación. | P36 |
+| 2026-12-13 | P36 | 16 patrulleros y semillas en plataformas existentes. Metas conservadas. Rutas jugadas pendientes. | C11 |
+| 2026-12-13 | C11 | Taller 11,8 s, cruce 8,2 s, jefes 3,6 s y final 16 s. Referencia de omisión y pausa. | A11 |
+| 2026-12-13 | A11 | Rescate con puntuación total y premios de la última sala separados. Se conserva el estado de resultados en LAN. | A12 |
+| 2026-12-13 | A12 | Dos vitrinas y 36 botones con metas, marcas y reto. Navegación por foco y mando. Histórico intacto. | A13 |
+| 2026-12-13 | A13 | Nueve lecciones con sprites, controles y accesos a Jugadas de maestro desde portada. Detalles y álbum conservados. | A14 |
+| 2026-12-13 | A14 | Victoria en vertical con espacio propio, salto del manual reencuadrado y aviso de vida conservado al cambiar de sala. | P37 |
+| 2026-12-13 | P37 | 36 escenarios antes y después, 12 duelos aislados, Chrome y dos perfiles LAN locales. [Comparativas](docs/arcade/REVISION.md). | Campaña jugada y validación física |

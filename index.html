@@ -23,6 +23,7 @@
   <script src="src/scenery.js" defer></script>
   <script src="src/render.js" defer></script>
   <script src="src/lan.js" defer></script>
+  <script src="src/arcade-ui.js" defer></script>
   <script src="src/game.js" defer></script>
 </head>
 <body class="factory-layout">
@@ -41,6 +42,7 @@
       <button type="button" id="skip-scene" hidden aria-keyshortcuts="Enter">Omitir</button>
       <div id="round-panel">
         <span class="dog-badge" id="result-dog" hidden aria-hidden="true"></span>
+        <div id="celebration" role="status" hidden></div>
         <div id="status" role="status">Pulsa Empezar o Enter</div>
       </div>
       <dialog id="guide" aria-labelledby="guide-title">
@@ -142,6 +144,17 @@
           </fieldset>
         </section>
         <section id="menu-manual" aria-label="Manual" hidden>
+        <div class="lesson-book">
+          <div class="lesson-nav">
+            <button type="button" id="lesson-prev" aria-label="Lección anterior">◀</button>
+            <strong id="lesson-name" aria-live="polite"></strong>
+            <button type="button" id="lesson-next" aria-label="Lección siguiente">▶</button>
+          </div>
+          <canvas id="lesson" width="480" height="128" aria-hidden="true"></canvas>
+          <div id="lesson-keys"></div>
+          <p id="lesson-tip"></p>
+          <button type="button" id="train" hidden>Practicar</button>
+        </div>
         <details id="album">
           <summary>Álbum de Manchita y créditos</summary>
           <p>Repite las escenas sin cambiar tu partida. La última revela el desenlace.</p>
@@ -154,7 +167,8 @@
           <h3>Créditos</h3>
           <p>Con Daniel, Daniela y Manchita. Letra Pixelify Sans de Stefie Justprince. Efectos gráficos con Three.js. Música y efectos sintetizados en el juego.</p>
         </details>
-        <h3>Combos</h3>
+        <details><summary>Combos, botín y pases</summary>
+        <p>Las primeras 20 intercepciones de proyectiles por sala dan 25 puntos cada una. Las siguientes siguen cargando energía.</p>
         <p id="guide-stats"></p>
         <p><strong>Botín y premios.</strong> Los enemigos sueltan donas, batidos, tostadas y trofeos que suman puntos al recogerlos. Al limpiar la sala tienes siete segundos para juntar los premios grandes. La partida avanza al recogerlos todos o al terminar la cuenta. Los jefes dejan un premio adicional.</p>
         <dl>
@@ -172,7 +186,8 @@
           </div>
           <div><dt>Señales de combate</dt><dd>Un pase deja un aro dorado y un rebote contra un muro o borde deja uno celeste. El número que sube desde un enemigo muestra los puntos ganados. El tono del impacto se vuelve más agudo con cada golpe de la cadena. Recoge los núcleos de Fábrica o las semillas del Invernadero para ganar 125 puntos y energía.</dd></div>
         </dl>
-        <h3>Habilidades</h3>
+        </details>
+        <details><summary>Habilidades, ascensos y jefes</summary>
         <div id="factory-tip">
           <p>Daniel y Daniela cruzan la Fábrica y el Invernadero para rescatar a Manchita, su perrito.</p>
           <p>Daniel carga tiros que atraviesan escudos. Daniela eleva burbujas rodantes o activa un pulso magnético. Usa el impulso para esquivar y baja por una plataforma para cambiar de ruta.</p>
@@ -188,9 +203,10 @@
           <p><strong>Raíz Madre.</strong> Las marcas del suelo avisan dónde brotarán raíces. Lanza desde un balcón al bulbo cuando aparezca «¡LANZA!». A mitad de vida se activa el riego. Lanza hacia una corriente para elevar la burbuja al nuevo bulbo.</p>
           <p id="guide-challenge"></p>
         </div>
+        </details>
         <div id="overdrive-guide">
-          <h3>Sobrecarga <span id="overdrive-keys"></span></h3>
-          <p>Completa la barra al 100 % atrapando enemigos, encadenando golpes o recogiendo celdas. Al activarla, una onda atrapa enemigos cercanos, lanza las burbujas ya preparadas y borra proyectiles. Durante 7 segundos tus disparos son pesados y el impulso recarga más rápido. En práctica empiezas con la barra llena.</p>
+          <details><summary>Sobrecarga <span id="overdrive-keys"></span></summary>
+          <p>Completa la barra al 100 % atrapando enemigos, encadenando golpes o recogiendo celdas. Al activarla, una onda atrapa enemigos cercanos, lanza las burbujas ya preparadas y borra proyectiles. Durante 7 segundos tus disparos son pesados y el impulso recarga más rápido. En práctica empiezas con la barra llena. Los guardianes reciben media carga de captura al activar la onda.</p></details>
         </div>
         </section>
         <section id="menu-audio" aria-label="Sonido" hidden>
@@ -211,13 +227,9 @@
           <p id="medal-mode"></p>
           <div id="medal-progress"></div>
           <p id="legacy-records"></p>
-          <div class="medal-table">
-            <table>
-              <thead><tr><th scope="col">Sala</th><th scope="col">Tiempo</th><th scope="col">Cadena</th><th scope="col">Reto</th></tr></thead>
-              <tbody id="medal-results"></tbody>
-            </table>
-          </div>
-          <p>✓ indica una medalla. Se guardan el mejor tiempo, la mejor cadena y el reto cumplido por sala en partidas normales.</p>
+          <progress id="collection" max="36" value="0" aria-label="Colección de medallas"></progress>
+          <p id="medal-detail" role="status"></p>
+          <div id="medal-results"></div>
         </section>
       </dialog>
       <dialog id="confirm-exit" aria-labelledby="exit-title" aria-describedby="exit-detail">

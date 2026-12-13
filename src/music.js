@@ -13,6 +13,7 @@ const music = (() => {
     hit: ['square', 280, 520, 0.12, 0.065],
     chainHit: ['triangle', 420, 650, 0.17, 0.14],
     bubblePop: ['sine', 920, 260, 0.105, 0.14],
+    oneUp: ['triangle', 659, 659, 0.1, 0.14],
     manchita: ['triangle', 392, 392, 0.16, 0.13],
     bossPhase: ['sawtooth', 115, 290, 0.32, 0.12],
     bossDown: ['triangle', 510, 95, 0.42, 0.19],
@@ -250,7 +251,10 @@ const music = (() => {
       const pitch = 2 ** (Math.min(combo - 1, 8) / 6);
       const now = context.currentTime;
       tone(type, start * pitch, end * pitch, now, duration, level, effectsOutput);
-      if (name === 'manchita') {
+      if (name === 'oneUp') {
+        tone('triangle', 880, 880, now + 0.09, 0.12, 0.14, effectsOutput);
+        tone('triangle', 1319, 1319, now + 0.19, 0.26, 0.12, effectsOutput);
+      } else if (name === 'manchita') {
         // Sol, do y mi, las tres primeras notas del tema de historia.
         tone('triangle', 523, 523, now + 0.15, 0.18, 0.13, effectsOutput);
         tone('triangle', 659, 659, now + 0.3, 0.35, 0.12, effectsOutput);
