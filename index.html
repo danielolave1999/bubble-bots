@@ -51,6 +51,10 @@
           <button type="button" aria-pressed="false" aria-controls="menu-medals">Medallas</button>
         </nav>
         <section id="menu-game" aria-label="Partida">
+          <div id="paused-settings" hidden>
+            <p>Para cambiar jugadores, etapa, vidas, práctica o nivel inicial, termina la partida actual.</p>
+            <button id="end-round" type="button">Abandonar partida…</button>
+          </div>
           <label class="play-mode">Jugadores
             <select id="play-mode">
               <option value="coop">Dos jugadores</option>
@@ -58,13 +62,18 @@
               <option value="solo-2">En solitario · Técnica rosa</option>
             </select>
           </label>
+          <div class="practice-controls">
+            <label id="practice-picker">Nivel inicial <select id="practice-level"></select></label>
+            <label><input id="practice" type="checkbox"> Modo práctica</label>
+          </div>
+          <p id="mode-summary" role="status"></p>
           <label class="play-mode">Etapa inicial
             <select id="stage-start">
               <option value="0">Etapa 1 · Fábrica</option>
               <option value="greenhouse" disabled>Etapa 2 · Invernadero desbordado</option>
             </select>
           </label>
-          <p id="stage-lock">Completa Fábrica en partida normal para desbloquear el Invernadero.</p>
+          <p id="stage-lock">Completa Fábrica en campaña para empezar una campaña en Invernadero.</p>
           <label class="play-mode">Vidas por jugador
             <select id="starting-lives">
               <option value="3">3 vidas</option>
@@ -76,12 +85,7 @@
             </select>
           </label>
           <p>Se aplica al empezar o repetir una partida. En red, el anfitrión elige para ambos.</p>
-          <label><input id="light-graphics" type="checkbox"> Gráficos ligeros</label>
-          <div class="practice-controls">
-            <label><input id="practice" type="checkbox"> Modo práctica</label>
-            <label id="practice-picker">Nivel inicial <select id="practice-level"></select></label>
-          </div>
-          <p>En práctica puedes empezar en cualquier nivel. J1 tiene vidas infinitas en cooperativo y en solitario las tiene el técnico elegido.</p>
+          <label><input id="light-graphics" type="checkbox"> Gráficos ligeros · 30 FPS</label>
           <fieldset class="lan-panel">
             <legend>Dos PC en red local</legend>
             <p id="lan-status" role="status">Para jugar desde dos PC, abre «Jugar en red.cmd».</p>
@@ -154,6 +158,7 @@
         </section>
         <section id="menu-medals" aria-label="Medallas" hidden>
           <p id="medal-mode"></p>
+          <p id="legacy-records"></p>
           <div class="medal-table">
             <table>
               <thead><tr><th scope="col">Sala</th><th scope="col">Tiempo</th><th scope="col">Cadena</th><th scope="col">Reto</th></tr></thead>

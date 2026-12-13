@@ -14,9 +14,13 @@ const defaults = [
 ];
 const keys = new Set();
 const pressed = new Set();
+const bufferedEdges = [0, 0];
+const physicsStep = 1 / 60;
+let accumulator = 0;
 const inputActions = ['left', 'right', 'jump', 'fire', 'ability', 'dash', 'overdrive', 'drop'];
 const inputBits = Object.fromEntries(inputActions.map((action, index) => [action, 1 << index]));
 const touchPointers = new Map();
+const lastDevice = ['keyboard', 'keyboard'];
 let touchEdges = 0;
 const touchControls = document.querySelector('#touch-controls');
 touchControls.addEventListener('pointerdown', event => {
@@ -25,6 +29,7 @@ touchControls.addEventListener('pointerdown', event => {
   event.preventDefault();
   button.setPointerCapture(event.pointerId);
   const bit = inputBits[button.dataset.action];
+  lastDevice[lan.isGuest() ? 1 : 0] = 'touch';
   touchPointers.set(event.pointerId, bit);
   touchEdges |= bit;
 });
@@ -49,10 +54,21 @@ const closeGuide = document.querySelector('#close-guide');
 const overdriveKeys = document.querySelector('#overdrive-keys');
 const practice = document.querySelector('#practice');
 const practiceLevel = document.querySelector('#practice-level');
+const modeSummary = document.querySelector('#mode-summary');
 const playMode = document.querySelector('#play-mode');
 const stageStart = document.querySelector('#stage-start');
 const stageLock = document.querySelector('#stage-lock');
 const startingLives = document.querySelector('#starting-lives');
+const pausedSettings = document.querySelector('#paused-settings');
+document.querySelector('#end-round').addEventListener('click', () => {
+  if (state === 'paused' && !lan.isGuest() && confirmEndRound()) preparePractice();
+});
+
+function confirmEndRound() {
+  if (state !== 'paused' && state !== 'playing') return true;
+  const scope = lan.isHost() ? ' para ambos jugadores' : '';
+  return window.confirm(`¿Abandonar la partida${scope}? Se perderá el progreso de esta partida.`);
+}
 function readLocal(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
   catch { return fallback; }
@@ -62,9 +78,21 @@ function writeLocal(key, value) {
   catch { /* The game can still run when storage is unavailable. */ }
 }
 let greenhouseUnlocked = readLocal('bubble-bots-greenhouse-unlocked', false) === true;
+music.restoreSettings();
 const lightGraphics = document.querySelector('#light-graphics');
 lightGraphics.checked = readLocal('bubble-bots-light-graphics', false) === true;
-lightGraphics.addEventListener('change', () => writeLocal('bubble-bots-light-graphics', lightGraphics.checked));
+function resizeDrawingSurface() {
+  const scale = lightGraphics.checked ? 0.75 : 1;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+}
+resizeDrawingSurface();
+lightGraphics.addEventListener('change', () => {
+  writeLocal('bubble-bots-light-graphics', lightGraphics.checked);
+  resizeDrawingSurface();
+  nextDraw = 0;
+});
 
 fullscreen.hidden = !document.fullscreenEnabled || !gamePage.requestFullscreen;
 fullscreen.addEventListener('click', async () => {
@@ -115,6 +143,10 @@ function body(x, y, w, h) {
 }
 
 function setState(next, message, label) {
+  if (state !== next) {
+    accumulator = 0;
+    bufferedEdges.fill(0);
+  }
   if (next !== 'playing') clearTouch();
   state = next;
   music.setPlaying(next === 'playing', next === 'won' || next === 'lost');
@@ -124,10 +156,12 @@ function setState(next, message, label) {
   closeGuide.textContent = next === 'paused' ? 'Continuar' : 'Volver';
   guideTitle.textContent = next === 'paused' ? 'Pausa' : 'Menú de juego';
   button.disabled = lan.inRoom() && (lan.isGuest() || !lan.connected());
-  practice.disabled = practiceLevel.disabled = next === 'playing' || lan.isGuest();
-  playMode.disabled = next === 'playing' || lan.inRoom();
-  stageStart.disabled = next === 'playing' || practiceLevel.value !== '' || lan.isGuest();
-  startingLives.disabled = next === 'playing' || lan.isGuest();
+  const activeRound = next === 'playing' || next === 'paused';
+  pausedSettings.hidden = next !== 'paused' || lan.isGuest();
+  practice.disabled = practiceLevel.disabled = startingLives.disabled = activeRound || lan.isGuest();
+  playMode.disabled = activeRound || lan.inRoom();
+  stageStart.disabled = activeRound || practiceLevel.value !== '' || lan.isGuest();
+  refreshStageLock();
 }
 
 function stageOf(index) {
@@ -140,11 +174,16 @@ function isBossKind(kind) {
 
 function refreshStageLock() {
   stageStart.options[1].disabled = !greenhouseUnlocked;
-  stageLock.hidden = greenhouseUnlocked;
+  stageLock.hidden = greenhouseUnlocked || lan.isGuest() || practice.checked || practiceLevel.value !== '';
+  modeSummary.textContent = practice.checked
+    ? 'Práctica · Una sala, energía al máximo y vidas infinitas para J1 o el técnico solista. Sin récords, medallas ni desbloqueos.'
+    : practiceLevel.value !== ''
+      ? 'Inicio libre · Juega desde esta sala y avanza a las siguientes sin desbloquear etapas. Elige «Primero de la etapa» para volver a campaña.'
+      : 'Campaña · Empieza al principio de la etapa elegida. Para un inicio libre, selecciona una de las 12 salas en Nivel inicial.';
 }
 
 function unlockGreenhouse() {
-  if (practice.checked || greenhouseUnlocked) return;
+  if (practice.checked || practiceLevel.value !== '' || greenhouseUnlocked) return;
   greenhouseUnlocked = true;
   writeLocal('bubble-bots-greenhouse-unlocked', true);
   refreshStageLock();
@@ -167,8 +206,9 @@ function isLocalPlayer(index) {
 }
 
 function recordKey() {
-  const key = isSolo() ? 'bubble-bots-record-solo' : 'bubble-bots-record';
-  return initialLevel() >= greenhouseStart ? `${key}-greenhouse` : key;
+  return ['bubble-bots-record-v2', isSolo() ? 'solo' : 'coop',
+    practiceLevel.value === '' ? 'campaign' : 'free',
+    levels[initialLevel()].id, startingLives.value].join(':');
 }
 
 function initialLevel() {
@@ -189,6 +229,13 @@ function medalResults() {
 
 function renderMedals() {
   const results = medalResults();
+  const oldKey = isSolo() ? 'bubble-bots-record-solo' : 'bubble-bots-record';
+  const history = stages.map((stage, i) => {
+    const value = readLocal(oldKey + (i ? '-greenhouse' : ''), 0);
+    return Number.isFinite(value) && value > 0 ? stage.name + ' · ' + value : '';
+  }).filter(Boolean);
+  document.querySelector('#legacy-records').textContent = history.length
+    ? 'Récords anteriores (nivel y vidas desconocidos) · ' + history.join(' / ') : '';
   document.querySelector('#medal-mode').textContent = isSolo() ? 'Récords en solitario' : 'Récords cooperativos';
   document.querySelector('#medal-results').replaceChildren(...levels.map(level => {
     const result = results[level.id];
@@ -239,7 +286,9 @@ function readyMessage() {
     setState('ready', `Práctica · ${stageOf(levelIndex).name}\n${levels[levelIndex].name}`, 'Empezar práctica');
     return;
   }
-  setState('ready', `Bubble Bots · ${stageOf(levelIndex).name}\nPulsa Empezar o Enter\nRécord local: ${record}`, 'Empezar');
+  const mode = practiceLevel.value === '' ? 'Campaña' : 'Inicio libre';
+  const lives = startingLives.selectedOptions[0].textContent;
+  setState('ready', `${mode} · ${levels[levelIndex].name}\n${isSolo() ? 'Solo' : 'Cooperativo'} · ${lives}\nRécord local: ${record}`, 'Empezar');
 }
 
 function preparePractice() {
@@ -294,7 +343,7 @@ function loadLevel(index, lives, energy = [0, 0], points = [0, 0]) {
     ...body(x, combat.ground, 28, 36), i, face: i ? -1 : 1, lives: joinsRound(i) ? lives[i] : 0,
     shield: index ? 1.5 : 0, cooldown: 0, firing: 0, landing: 0, ability: 0, charge: 0,
     energy: energy[i], dash: 0, dashCooldown: 0, overdrive: 0, overdriveFlash: 0, pulse: 0,
-    dropTimer: 0, jumpBuffer: 0, magnetReady: false, points: points[i],
+    dropTimer: 0, jumpBuffer: 0, edgeTime: 0, magnetReady: false, points: points[i],
   }));
   robots = (level.ascent?.[0].robots ?? level.robots).map(args => {
     const actor = makeRobot(...args);
@@ -315,6 +364,7 @@ function labelRoom(level) {
 function networkFrame() {
   return {
     levelIndex, state, message: status.textContent, practice: practice.checked, lifeSetting: startingLives.value,
+    startRoom: practiceLevel.value, startStage: stageStart.value,
     clock, shake, feedback, score, bestCombo, passes, players, robots, shots, platforms, particles,
     track: music.trackName(), ascent: ascent.view(), combat: combat.view(), bosses: bosses.view(),
     greenhouse: greenhouse.view(), terrain: terrain.view(), presentation: presentation.view(),
@@ -343,10 +393,16 @@ function applyNetworkFrame(view) {
   if (view.lifeSetting !== undefined && startingLives.value !== view.lifeSetting) {
     startingLives.value = view.lifeSetting;
   }
-  if (practiceLevel.value !== String(levelIndex)) practiceLevel.value = String(levelIndex);
+  const startRoom = view.startRoom ?? String(levelIndex);
+  const startStage = view.startStage ?? '0';
+  const startChanged = practiceLevel.value !== startRoom || stageStart.value !== startStage;
+  if (startChanged) {
+    practiceLevel.value = startRoom;
+    stageStart.value = startStage;
+  }
   music.setTrack(view.track);
-  const message = view.state === 'ready' ? 'Partida en red · Esperando que J1 empiece' : view.message;
-  if (state !== view.state || status.textContent !== message) setState(view.state, message, 'Invitado · J2');
+  const message = view.state === 'ready' ? `${view.practice ? 'Práctica' : startRoom === '' ? 'Campaña' : 'Inicio libre'} · ${levels[levelIndex].name}\nEsperando que J1 empiece` : view.message;
+  if (startChanged || state !== view.state || status.textContent !== message) setState(view.state, message, 'Invitado · J2');
 }
 
 function lanModeChanged(active) {
@@ -584,6 +640,9 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (![...controls.flat(), 'Enter'].includes(code)) return;
+  controls.forEach((row, i) => {
+    if (row.includes(code)) lastDevice[i] = 'keyboard';
+  });
   if (code === 'Enter' && event.target instanceof HTMLButtonElement) return;
   event.preventDefault();
   if (!keys.has(code)) {
@@ -597,12 +656,21 @@ window.addEventListener('keydown', (event) => {
 });
 window.addEventListener('keyup', (event) => keys.delete(event.code));
 window.addEventListener('blur', () => {
+  bufferedEdges.fill(0);
   keys.clear();
   pressed.clear();
   if (state === 'playing' && !lan.inRoom()) toggle();
 });
 
 const padSlots = [null, null];
+function overdriveHint(index) {
+  const slot = inputSlot(index);
+  if (lastDevice[slot] === 'touch') return 'Toca Sobrecarga';
+  const pad = lan.isGuest() ? 0 : slot;
+  const label = lastDevice[slot] === 'pad' && padSlots[pad] !== null
+    ? 'RB / R1' : keyLabel(controls[slot][6]);
+  return label + ' · Activar sobrecarga';
+}
 const padInputs = [{}, {}];
 const padsStatus = document.querySelector('#pads');
 function sampleInput(slot, padSlot = slot) {
@@ -618,7 +686,7 @@ function sampleInput(slot, padSlot = slot) {
     for (const bit of touchPointers.values()) held |= bit;
     edges |= touchEdges;
   }
-  return { held, pressed: edges };
+  return { held, pressed: edges | bufferedEdges[slot] };
 }
 
 function pollPads() {
@@ -656,6 +724,9 @@ function pollPads() {
       jumpPressed: jump && !previous.jump, firePressed: fire && !previous.fire,
     };
     startPressed ||= start && !previous.start;
+    if (inputActions.some(action => padInputs[i][action] && !previous[action])) {
+      lastDevice[lan.isGuest() ? 1 : i] = 'pad';
+    }
   }
   if (startPressed && !rebind && document.hasFocus()) {
     if (guide.open) guide.close();
@@ -811,22 +882,28 @@ function updatePlayer(player, dt) {
     player.dropThrough = player.platform;
     player.dropTimer = 0.28;
   }
-  if (player.grounded && !player.dropTimer && wantsJump) {
+  // De los 180 ms reservados al rebote, solo los primeros 100 sirven en suelo.
+  const groundRequest = wantsJump || (player.jumpBuffer >= 0.08 - 1e-9 && !player.dash);
+  player.edgeTime = player.dash || player.dropTimer ? 0 : Math.max(0, player.edgeTime - dt);
+  if ((player.grounded || player.edgeTime > 0) && !player.dropTimer && groundRequest) {
     player.vy = terrain.jumpSpeed(player);
     player.jumpBuffer = 0;
     music.effect('jump');
   }
-  const falling = !player.grounded && player.vy > 60;
+  const fallSpeed = !player.grounded ? player.vy : 0;
   const previousFeet = player.y + player.h;
+  const canLeaveEdge = player.grounded && player.vy === 0 && !player.dash && !player.dropTimer;
   move(player, dt);
-  combat.bounce(player, previousFeet);
+  if (canLeaveEdge && !player.grounded) player.edgeTime = 0.08;
+  if (combat.bounce(player, previousFeet) || player.grounded || player.vy < 0) player.edgeTime = 0;
   player.landing = Math.max(0, player.landing - dt);
-  if (falling && player.grounded) {
-    player.landing = 0.1;
-    burst(player, factoryPalette.trim, 4);
+  if (fallSpeed > 60 && player.grounded) {
+    player.landing = Math.min(0.11, 0.04 + fallSpeed / 9000);
+    burst(player, factoryPalette.trim, fallSpeed > 400 ? 5 : 2);
   }
   player.x = Math.max(0, Math.min(width - player.w, player.x));
   player.shield -= dt;
+  player.hurt = Math.max(0, (player.hurt ?? 0) - dt);
   player.cooldown -= dt;
   player.firing -= dt;
   player.ability -= dt;
@@ -926,9 +1003,11 @@ function burst(actor, color, count, flare = false) {
 
 function popRobot(robot) {
   robot.mode = 'gone';
-  combat.dropReward(robot);
-  awardPoints(robot.owner, 50);
-  combat.scorePopup(robot, 50, robot.owner, 0, robot.passed);
+  if (!robot.ammoOnly) {
+    combat.dropReward(robot);
+    awardPoints(robot.owner, 50);
+    combat.scorePopup(robot, 50, robot.owner, 0, robot.passed);
+  }
   burst(robot, playerColors[robot.owner], 10, true);
   music.effect('bubblePop');
 }
@@ -948,10 +1027,11 @@ function impact(roller, target) {
   burst(target, roller.passed ? '#ffcc67' : playerColors[roller.owner], bossHit ? 24 : 17, true);
   if (roller.combo >= 2 || bossHit) shake = bossHit ? 0.28 : 0.18;
   if (roller.combo >= 2) {
-    const multiplier = roller.passed ? ' · Puntos ×2' : '';
+    const multiplier = roller.passed ? ' · Pase ×2' : '';
+    const milestone = roller.combo >= 5 ? '★ ' : '';
     feedback = {
-      text: `Cadena ×${roller.combo}${multiplier}`,
-      color: playerColors[roller.owner], until: clock + 1.2,
+      text: `${milestone}Cadena ×${roller.combo}${multiplier} · +${points}`,
+      color: roller.passed || milestone ? '#ffdf79' : playerColors[roller.owner], until: clock + 1.2,
     };
   }
   music.effect('chainHit', roller.combo);
@@ -1045,13 +1125,14 @@ function update(dt) {
         popRobot(robot);
         break;
       }
-      impact(robot, other);
+      if (!other.ammoOnly) impact(robot, other);
+      else burst(other, playerColors[robot.owner], 8, true);
       if (other.mode === 'trapped') {
         startRoll(other, players[robot.owner], robot.direction, robot.chain, robot.passed);
         other.vy = -175;
       } else {
         other.mode = 'gone';
-        combat.dropReward(other);
+        if (!other.ammoOnly) combat.dropReward(other);
       }
     }
   }
@@ -1062,8 +1143,11 @@ function update(dt) {
       robots.some(robot => robot.mode === 'walking' && robot.arrivesAt === undefined &&
         !isBossKind(robot.kind) && overlaps(player, robot))) {
       player.lives -= 1;
+      player.hurt = 0.18;
       player.shield = 1.5;
       player.vy = -300;
+      player.edgeTime = 0;
+      player.jumpBuffer = 0;
       player.charge = 0;
       music.effect('damage');
       if (player.lives === 0) combat.startRescue(player);
@@ -1116,23 +1200,46 @@ preparePractice();
 lan.init();
 
 let lastTime = 0;
-let lastDraw = -Infinity;
+let nextDraw = 0;
+let drawInterval = 0;
+function simulateFrame(dt) {
+  // Limitar la recuperación tras una pestaña suspendida a seis pasos.
+  accumulator += Math.min(dt, 0.1);
+  if (accumulator + 1e-9 < physicsStep) {
+    for (let i = 0; i < 2; i++) bufferedEdges[i] = sampleInput(i).pressed;
+    return;
+  }
+  while (accumulator + 1e-9 >= physicsStep && state === 'playing') {
+    accumulator -= physicsStep;
+    clock += physicsStep;
+    if (presentation.active()) presentation.step(physicsStep);
+    else update(physicsStep);
+    bufferedEdges.fill(0);
+    pressed.clear();
+    touchEdges = 0;
+    for (const pad of padInputs) {
+      for (const action of inputActions) pad[action + 'Pressed'] = false;
+    }
+  }
+}
+
 function frame(time) {
-  const dt = Math.min((time - lastTime) / 1000, 1 / 30);
+  const dt = lastTime ? (time - lastTime) / 1000 : physicsStep;
   lastTime = time;
   pollPads();
-  if (state === 'playing' && !lan.isGuest()) {
-    clock += dt;
-    if (presentation.active()) presentation.step(dt);
-    else update(dt);
-  }
+  if (state === 'playing' && !lan.isGuest()) simulateFrame(dt);
   lan.tick(time);
   music.tick();
   touchEdges = 0;
   pressed.clear();
-  if (state === 'playing' || time - lastDraw >= 100) {
+  const interval = state === 'playing' ? (lightGraphics.checked ? 1000 / 30 : 0) : 100;
+  if (drawInterval !== interval) {
+    drawInterval = interval;
+    nextDraw = time;
+  }
+  if (time >= nextDraw) {
     draw();
-    lastDraw = time;
+    nextDraw = interval ? time + interval - Math.min(interval, (time - nextDraw) % interval) : time;
   }
   requestAnimationFrame(frame);
 }

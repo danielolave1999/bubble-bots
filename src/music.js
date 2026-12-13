@@ -186,23 +186,35 @@ const music = (() => {
     effectsButton.textContent = 'Efectos no disponibles';
     effectsButton.setAttribute('aria-pressed', 'false');
   }
-  button.addEventListener('click', () => {
-    enabled = !enabled;
+  function showSettings() {
     button.setAttribute('aria-pressed', String(enabled));
     button.textContent = enabled ? 'Música activada' : 'Música silenciada';
+    effectsButton.setAttribute('aria-pressed', String(effectsEnabled));
+    effectsButton.textContent = effectsEnabled ? 'Efectos activados' : 'Efectos silenciados';
+  }
+  button.addEventListener('click', () => {
+    enabled = !enabled;
+    writeLocal('bubble-bots-music', enabled);
+    showSettings();
     if (playing) unlock();
     if (!enabled) clearScheduledMusic();
     adjustVolume();
   });
   effectsButton.addEventListener('click', () => {
     effectsEnabled = !effectsEnabled;
-    effectsButton.setAttribute('aria-pressed', String(effectsEnabled));
-    effectsButton.textContent = effectsEnabled ? 'Efectos activados' : 'Efectos silenciados';
+    writeLocal('bubble-bots-effects', effectsEnabled);
+    showSettings();
     if (playing) unlock();
     adjustVolume();
   });
 
   return {
+    restoreSettings() {
+      if (!Audio) return;
+      enabled = readLocal('bubble-bots-music', true) !== false;
+      effectsEnabled = readLocal('bubble-bots-effects', true) !== false;
+      showSettings();
+    },
     setPlaying(active, finishEffects) {
       if (!active && playing) clearScheduledMusic();
       playing = active;

@@ -1,6 +1,16 @@
 # Bubble Bots
 
-Abre `index.html` y pulsa **Empezar** o **Enter**. La campaña empieza en **Fábrica** y continúa en **Invernadero desbordado**. Desde **Menú → Partida → Nivel inicial** puedes empezar directamente en cualquiera de las doce salas, incluidos los jefes. En red elige el anfitrión.
+[Plan de mejoras y bitácora de parches](PLAN-Y-BITACORA.md)
+
+El récord local se separa por solitario o cooperativo, campaña o inicio libre, sala inicial y vidas. Los récords previos se consultan en **Medallas**. Durante la pausa puedes ajustar audio, gráficos y teclas. Para cambiar las condiciones de la partida, selecciona **Abandonar partida** y confirma. El navegador recuerda los ajustes de música y efectos por separado.
+
+El salto admite pulsaciones hasta 100 ms antes de aterrizar y un breve margen de 80 ms al salir caminando de un borde. En los jefes, la barra del punto débil indica cuánto tiempo permanecerá abierto. Los primeros cuatro refuerzos de cada fase dan premios. Los demás siguen sirviendo para atacar al jefe.
+
+En red, si el anfitrión oculta la pestaña, la partida se pausa para ambos. Al volver, el anfitrión puede pulsar **Continuar**.
+
+Abre `index.html` y pulsa **Empezar** o **Enter**. En **Menú → Partida → Nivel inicial**, deja **Primero de la etapa** con práctica desactivada para jugar la campaña. Completar Fábrica en campaña desbloquea Invernadero como etapa inicial. En red elige el anfitrión.
+
+Para **inicio libre**, selecciona directamente cualquiera de las doce salas, incluidos los jefes. Puedes seguir a la siguiente sala y obtener medallas y puntos. Esta modalidad no desbloquea etapas.
 
 En **Menú → Partida**, activa **Modo práctica** y elige cualquiera de las doce salas. Vuelve al tablero y pulsa **Empezar práctica**. En práctica, J1 tiene vidas infinitas y J2 usa la cantidad elegida en **Vidas por jugador**. Las partidas de práctica no modifican los récords ni desbloquean etapas.
 

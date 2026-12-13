@@ -79,7 +79,8 @@ const combat = (() => {
       cells.push({ ...prize, value, vy: -130 - index * 19, ttl: bonus.left, colorIndex: index, bonusPrize: true });
       burst(prize, prizes.colors[index], 12, true);
     }
-    announce('¡Sala despejada! Corre a recoger los premios', '#fff28a');
+    const result = roomChain >= 2 ? ` · Mejor cadena ×${roomChain}` : '';
+    announce(`¡Sala despejada!${result} · Recoge los premios`, '#fff28a');
     music.effect('bonusStart');
     return true;
   }
@@ -857,8 +858,7 @@ const combat = (() => {
       ctx.fillStyle = ready ? '#ffdc8e' : '#b4cbdb';
       ctx.font = '12px system-ui';
       ctx.textAlign = player.i ? 'right' : 'left';
-      const overdriveKey = keyLabel(controls[inputSlot(player.i)][6]);
-      const activate = isLocalPlayer(player.i) ? `${overdriveKey} · Activar sobrecarga` : 'Sobrecarga lista';
+      const activate = isLocalPlayer(player.i) ? overdriveHint(player.i) : 'Sobrecarga lista';
       ctx.fillText(player.overdrive ? `Sobrecarga · ${Math.ceil(player.overdrive)} s` : ready ? activate
         : `Sobrecarga ${Math.floor(player.energy)}% · ${player.dashCooldown > 0 ? 'Impulso recargando' : 'Impulso listo'}`,
       player.i ? mapWidth - 20 : 20, 76);
@@ -885,7 +885,7 @@ const combat = (() => {
     for (const cell of cells) if (cell.rescue) cell.ttl = Infinity;
   }
 
-  return { mapWidth, mapHeight, ground, levels, reset, stopThreats, moveRescueTo, configure, walk, startDash, overload, pulse,
+  return { mapWidth, mapHeight, ground, levels, captureDuration, reset, stopThreats, moveRescueTo, configure, walk, startDash, overload, pulse,
     view, show,
     guardian: kind => guardians[kind], hitGuardian, dropReward,
     hitByShot, addHit, reflect, step, intercept, hitPlayer, draw, drawHud, comboLabel,

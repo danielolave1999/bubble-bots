@@ -7,6 +7,7 @@ const bosses = (() => {
   };
   let hazards = [];
   const defeatDuration = 1.85;
+  const vulnerableDuration = 3.45;
 
   function high(boss) {
     return boss.hp <= boss.maxHp / 2;
@@ -100,7 +101,11 @@ const bosses = (() => {
         (left ? actor.x < center : actor.x > center));
       if (ready) continue;
       const x = boss.kind === 'boss' ? (left ? 302 : 914) : (left ? 337 : 906);
-      robots.push(fromCeiling(makeRobot(x, deck, left ? 1 : -1, boss.kind === 'boss' ? 'worker' : 'seed')));
+      const reinforcement = fromCeiling(makeRobot(x, deck, left ? 1 : -1, boss.kind === 'boss' ? 'worker' : 'seed'));
+      // Mantener munición ilimitada, con cuatro refuerzos premiados por fase.
+      boss.supplied = (boss.supplied ?? 0) + 1;
+      reinforcement.ammoOnly = boss.supplied > 4;
+      robots.push(reinforcement);
     }
   }
 
@@ -124,7 +129,7 @@ const bosses = (() => {
     if (boss.windup > 0) {
       boss.windup -= dt;
       if (boss.windup <= 0) {
-        boss.recovery = 3.45;
+        boss.recovery = vulnerableDuration;
         music.effect('bossLaunch');
       }
       return;
@@ -158,6 +163,7 @@ const bosses = (() => {
     // A successful hit ends this attack, including any delayed strikes.
     hazards = [];
     if (boss.hp !== boss.maxHp / 2) return;
+    boss.supplied = 0;
     boss.phasePulseUntil = clock + 0.85;
     boss.restock = 0;
     const text = boss.kind === 'boss' ? '¡Válvulas superiores! Sube a la galería alta'
@@ -284,6 +290,8 @@ const bosses = (() => {
     }
     ctx.fill();
     if (open) {
+      rect('#161425', x - 24, y + 14, 48, 6);
+      rect('#fffde8', x - 23, y + 15, 46 * boss.recovery / vulnerableDuration, 4);
       rect('#fffde8', x - 12, y - 5, 24, 3);
       rect('#fffde8', x - 4, y - 11, 3, 14);
     }

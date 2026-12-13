@@ -35,6 +35,14 @@ function drawPlayer(player) {
   const bob = stride ? Math.abs(stride) * 0.25 : 0;
   ctx.save();
   ctx.translate(x + player.w / 2, y + bob);
+  if (player.hurt > 0 || (shield > 0 && shield < 0.45)) {
+    ctx.strokeStyle = player.hurt > 0 ? '#ff8578' : '#b5ffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const remaining = player.hurt > 0 ? 1 : shield / 0.45;
+    ctx.arc(0, 18, 24, -Math.PI / 2, Math.PI * (2 * remaining - 0.5));
+    ctx.stroke();
+  }
   ctx.scale(face, 1);
   if (player.landing > 0) {
     const squash = reduceMotion.matches ? 0 : player.landing * 1.9;
@@ -174,6 +182,7 @@ function draw() {
   greenhouse.drawCurrents();
   terrain.draw(viewTop);
   for (const particle of particles) {
+    if (lightGraphics.checked && (particle.trail || particle.flare)) continue;
     ctx.globalAlpha = Math.min(1, particle.life * 2.5);
     if (particle.trail) {
       ctx.beginPath();
@@ -205,6 +214,28 @@ function draw() {
     ctx.drawImage(bubbleFrame, 0, viewTop);
   } else {
     for (const shot of shots) bubble(shot.x + shot.w / 2, shot.y + shot.h / 2, shot.w / 2, shot.color);
+  }
+  for (const robot of robots) {
+    const trapped = robot.mode === 'trapped';
+    if (!trapped && robot.mode !== 'rolling') continue;
+    const remaining = trapped ? robot.timer - combat.captureDuration + 0.22 : robot.passDelay;
+    if (!(remaining > 0)) continue;
+    ctx.save();
+    ctx.translate(robot.x + robot.w / 2, robot.y + robot.h / 2);
+    ctx.strokeStyle = trapped ? '#eaffff' : '#ffe7a2';
+    ctx.lineWidth = 2.5;
+    ctx.globalAlpha = Math.min(1, remaining * 9);
+    ctx.beginPath();
+    if (trapped) {
+      ctx.arc(0, 0, reduceMotion.matches ? 23 : 30 - remaining * 40, 0, 2 * Math.PI);
+    } else {
+      ctx.scale(robot.direction, 1);
+      ctx.moveTo(20, -7);
+      ctx.lineTo(27, 0);
+      ctx.lineTo(20, 7);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
   for (const player of players) if (player.lives) drawPlayer(player);
   combat.draw();

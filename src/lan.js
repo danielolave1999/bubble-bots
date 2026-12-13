@@ -216,7 +216,13 @@ const lan = (() => {
       const packet = { ...networkFrame(), version: 1, sounds };
       sounds = [];
       void post(address(room, 'frame'), packet, room).catch(() => {}).finally(() => {
-        if (session === room) pendingFrame = false;
+        if (session !== room) return;
+        pendingFrame = false;
+        // La pestaña oculta puede dejar de recibir requestAnimationFrame.
+        if (document.hidden && state === 'paused' && packet.state === 'playing') {
+          nextFrame = 0;
+          tick(performance.now());
+        }
       });
     }
   }
@@ -225,12 +231,25 @@ const lan = (() => {
     updateControls(served ? 'Crea una sala o escribe el código de tu anfitrión.'
       : 'Para jugar desde dos PC, abre «Jugar en red.cmd» en el PC anfitrión.');
     if (!served) return;
-    create.addEventListener('click', () => { void connect('create'); });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden || !isHost() || state !== 'playing') return;
+      keys.clear();
+      pressed.clear();
+      resetInput();
+      setState('paused', 'Pausa · El anfitrión cambió de pestaña', 'Continuar');
+      nextFrame = 0;
+      tick(performance.now());
+    });
+    create.addEventListener('click', () => {
+      if (confirmEndRound()) void connect('create');
+    });
     joinForm.addEventListener('submit', event => {
       event.preventDefault();
-      void connect('join');
+      if (confirmEndRound()) void connect('join');
     });
-    leave.addEventListener('click', () => leaveRoom('Saliste de la partida en red.', true));
+    leave.addEventListener('click', () => {
+      if (confirmEndRound()) leaveRoom('Saliste de la partida en red.', true);
+    });
     local.addEventListener('click', () => {
       localSelected = true;
       updateControls('Modo en este PC. Puedes crear una sala o unirte para jugar por red.');

@@ -66,7 +66,7 @@ const scenery = (() => {
       ctx.drawImage(image, Math.floor((width - span) * look.crop),
         Math.floor((height - tall) * position), span, tall);
       ctx.imageSmoothingEnabled = true;
-    } else if (!botsArt.background(ctx, clock, room.area)) {
+    } else if (lightGraphics.checked || !botsArt.background(ctx, clock, room.area)) {
       rect(look.tint, 0, 0, width, height);
     }
 
@@ -84,7 +84,7 @@ const scenery = (() => {
     center.addColorStop(1, '#160f2700');
     rect(center, 0, 0, width, height);
 
-    drawMotes(room, look, top);
+    if (!lightGraphics.checked) drawMotes(room, look, top);
   }
 
   function drawMotes(room, look, top) {
